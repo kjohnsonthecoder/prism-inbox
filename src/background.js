@@ -35,16 +35,17 @@ const API = 'https://gmail.googleapis.com/gmail/v1/users/me';
 const SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
 const CONCURRENCY = 4;
 
-// Gmail meters each user in "quota units" per minute (messages.get = 5,
-// threads.get = 10, ...). Some Cloud projects get a low per-user limit, so
-// spend at most UNIT_BUDGET units in any rolling minute and back off on 429/403
-// rate-limit errors.
-const UNIT_BUDGET = 3000;
+// Gmail meters each user in "quota units": 6,000 per user per minute, with
+// messages.get costing 20 (Google's published quota table). Spend at most
+// UNIT_BUDGET in any rolling minute, keep the ledger in session storage so it
+// survives the service worker being restarted, and when Google still says
+// "slow down", pause everything (not just the failing call) before retrying.
+const UNIT_BUDGET = 4500;
 const COST = [
-  [/^\/threads\/[^/]+$/, 10], [/^\/threads$/, 10],
-  [/^\/messages\/[^/]+$/, 5], [/^\/messages$/, 5],
+  [/^\/threads\/[^/]+$/, 40], [/^\/threads$/, 10],
+  [/^\/messages\/[^/]+$/, 20], [/^\/messages$/, 10],
 ];
-const spent = []; // [timestamp, units]
+let ledger = null; // { spent: [[ts, units]], blockedUntil }
 
 function costOf(path) {
   return COST.find(([re]) => re.test(path))?.[1] ?? 1;
@@ -52,14 +53,31 @@ function costOf(path) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+async function loadLedger() {
+  if (!ledger) ledger = (await chrome.storage.session.get('ledger')).ledger || { spent: [], blockedUntil: 0 };
+  return ledger;
+}
+
+function saveLedger() {
+  chrome.storage.session.set({ ledger }).catch(() => {});
+}
+
 async function reserve(units) {
+  const l = await loadLedger();
   for (;;) {
     const now = Date.now();
-    while (spent.length && now - spent[0][0] > 60_000) spent.shift();
-    const used = spent.reduce((n, [, u]) => n + u, 0);
-    if (used + units <= UNIT_BUDGET) { spent.push([now, units]); return; }
-    await sleep(Math.max(250, 60_000 - (now - spent[0][0])));
+    if (l.blockedUntil > now) { await sleep(l.blockedUntil - now); continue; }
+    l.spent = l.spent.filter(([t]) => now - t < 60_000);
+    const used = l.spent.reduce((n, [, u]) => n + u, 0);
+    if (used + units <= UNIT_BUDGET) { l.spent.push([now, units]); saveLedger(); return; }
+    await sleep(Math.max(250, 60_000 - (now - l.spent[0][0])));
   }
+}
+
+async function pauseAll(ms) {
+  const l = await loadLedger();
+  l.blockedUntil = Math.max(l.blockedUntil, Date.now() + ms);
+  saveLedger();
 }
 
 function isRateLimit(status, text) {
@@ -119,12 +137,12 @@ async function gmail(account, path, params = {}) {
     }
     if (res.ok) return res.json();
     const text = await res.text();
-    if (isRateLimit(res.status, text) && attempt < 5) {
-      await sleep(1000 * 2 ** attempt + Math.random() * 500); // 1s, 2s, 4s, 8s, 16s
+    if (isRateLimit(res.status, text) && attempt < 4) {
+      await pauseAll([15_000, 30_000, 45_000, 60_000][attempt] + Math.random() * 2000);
       continue;
     }
     if (isRateLimit(res.status, text)) {
-      throw new Error('Gmail is rate-limiting this Google Cloud project. Wait a minute and press refresh.');
+      throw new Error('Gmail is still rate-limiting this Google Cloud project after 2.5 minutes of waiting. Try again in a few minutes.');
     }
     throw new Error(`Gmail API ${res.status}: ${text.slice(0, 200)}`);
   }
@@ -237,29 +255,31 @@ async function listThreadsCached(account, query, scope, pageToken, force) {
   return data;
 }
 
-/** One page of threads for an alias view, shaped for the list UI. */
+/**
+ * One page of conversations for an alias view, shaped for the list UI.
+ * Uses messages.list (ids only) and fetches headers for just the newest
+ * message of each conversation: threads.get is billed per message in the
+ * thread, which made long conversations very expensive.
+ */
 async function listThreads(account, query, scope, pageToken) {
   const where = scope === 'all' ? '-in:spam -in:trash' : 'in:inbox';
-  const page = await gmail(account, '/threads', {
+  const page = await gmail(account, '/messages', {
     q: `${where} ${query}`, maxResults: 20, ...(pageToken ? { pageToken } : {}),
   });
-  const threads = await pool(page.threads || [], CONCURRENCY, async ({ id }) => {
-    const t = await gmail(account, `/threads/${id}`, {
+  const newest = new Map(); // threadId -> message id (list is newest first)
+  for (const m of page.messages || []) if (!newest.has(m.threadId)) newest.set(m.threadId, m.id);
+  const threads = await pool([...newest], CONCURRENCY, async ([threadId, id]) => {
+    const m = await gmail(account, `/messages/${id}`, {
       format: 'metadata', metadataHeaders: ['From', 'Subject', 'Date'],
     });
-    const msgs = t.messages || [];
-    const first = msgs[0] || {};
-    const last = msgs[msgs.length - 1] || {};
-    const senders = [...new Set(msgs.map((m) => senderName(header(m, 'From'))))];
     return {
-      id,
-      subject: header(first, 'Subject') || '(no subject)',
-      senders,
-      count: msgs.length,
-      snippet: last.snippet || '',
-      date: Number(last.internalDate) || Date.parse(header(last, 'Date')) || 0,
-      unread: msgs.some((m) => m.labelIds?.includes('UNREAD')),
-      starred: msgs.some((m) => m.labelIds?.includes('STARRED')),
+      id: threadId,
+      subject: header(m, 'Subject') || '(no subject)',
+      senders: [senderName(header(m, 'From'))],
+      count: 1,
+      snippet: m.snippet || '',
+      date: Number(m.internalDate) || Date.parse(header(m, 'Date')) || 0,
+      unread: !!m.labelIds?.includes('UNREAD'),
     };
   });
   return { threads, nextPageToken: page.nextPageToken || null };
@@ -287,7 +307,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     }
     if (msg.type === 'setup') return setupInfo();
     if (msg.type === 'setClientId') return setClientId(msg.clientId);
-    if (msg.type === 'scan') return scan(msg.account, msg.depth || 1000);
+    if (msg.type === 'scan') return scan(msg.account, msg.depth || 200);
     if (msg.type === 'list') return listThreadsCached(msg.account, msg.query, msg.scope, msg.pageToken, msg.force);
     throw new Error(`Unknown message ${msg.type}`);
   })().then(

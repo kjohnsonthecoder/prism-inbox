@@ -65,7 +65,7 @@ through someone else's Google Cloud project.
 
 Open Gmail. Under **Inbox** in the left menu there's an **Aliases** section.
 Click its ⟳ button to scan. The first scan asks you to sign in with the account
-in that tab. It reads up to 1,000 recent messages, which takes a few seconds.
+in that tab. It reads the 200 most recent messages. Gmail allows each user 6,000 API units a minute and each message costs 20, so the extension paces itself and may take up to a minute.
 Domains with several addresses expand to show each one.
 
 If Gmail's menu can't be found, a **◆ Prism** button appears in the
