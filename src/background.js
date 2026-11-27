@@ -14,7 +14,7 @@ const CONCURRENCY = 10;
 // ---------- auth ----------
 
 async function getToken(account, interactive) {
-  const key = `token:${account}`;
+  const key = `token:${account || 'default'}`;
   const cached = (await chrome.storage.session.get(key))[key];
   if (cached && cached.expiresAt > Date.now() + 60_000) return cached.token;
 
@@ -28,7 +28,7 @@ async function getToken(account, interactive) {
     response_type: 'token',
     redirect_uri: redirect,
     scope: SCOPE,
-    login_hint: account,
+    ...(account ? { login_hint: account } : {}),
     include_granted_scopes: 'true',
     ...(interactive ? {} : { prompt: 'none' }),
   }).toString();
@@ -57,7 +57,7 @@ async function gmail(account, path, params = {}) {
   }
   const res = await fetch(url, { headers: { Authorization: `Bearer ${await token(account)}` } });
   if (res.status === 401) {
-    await chrome.storage.session.remove(`token:${account}`);
+    await chrome.storage.session.remove(`token:${account || 'default'}`);
     throw new Error('Google sign-in expired. Click Rescan to sign in again.');
   }
   if (!res.ok) throw new Error(`Gmail API ${res.status}: ${(await res.text()).slice(0, 200)}`);
@@ -93,7 +93,7 @@ function headerMap(message) {
 async function scan(account, depth) {
   const profile = await gmail(account, '/profile');
   const primary = profile.emailAddress.toLowerCase();
-  if (primary !== account.toLowerCase()) {
+  if (account && primary !== account.toLowerCase()) {
     throw new Error(`Signed in as ${primary}, but this Gmail tab is ${account}. Rescan and pick ${account}.`);
   }
 
@@ -136,9 +136,23 @@ async function scan(account, depth) {
   return result;
 }
 
+// Toolbar icon: open the panel on a Gmail tab, or open Gmail.
+chrome.action.onClicked.addListener(async (tab) => {
+  if (tab.url?.startsWith('https://mail.google.com/')) {
+    try {
+      await chrome.tabs.sendMessage(tab.id, { type: 'toggle' });
+      return;
+    } catch { /* content script not injected yet: fall through and reload */ }
+    chrome.tabs.reload(tab.id);
+  } else {
+    chrome.tabs.create({ url: 'https://mail.google.com/' });
+  }
+});
+
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   (async () => {
     if (msg.type === 'cached') {
+      if (!msg.account) return null;
       const key = `scan:${msg.account.toLowerCase()}`;
       return (await chrome.storage.session.get(key))[key] || null;
     }

@@ -48,18 +48,25 @@ through someone else's Google Cloud project.
 4. Put the client ID in `src/config.js`, then click the reload icon on the
    extension in `chrome://extensions`.
 
+> **Microsoft Edge** works too. Load it from `edge://extensions`. Under
+> **Details → Site access**, make sure access to `mail.google.com` and
+> `gmail.googleapis.com` is on. The redirect URI has the same
+> `chromiumapp.org` form.
+>
 > An unpacked extension's ID depends on its folder path. If you move the
 > folder, update the redirect URI.
 
 ## Use
 
-Open Gmail and click **◆ Prism** in the bottom-left corner, then **Scan**.
+Open Gmail and click **◆ Prism** in the bottom-left corner (or the extension's
+toolbar icon), then **Scan**.
 The first scan asks you to sign in with the account in that tab. It reads up to
 1,000 recent messages, which takes a few seconds. Domains with several
 addresses expand to show each one. **All inbox** takes you back.
 
 It works with several Gmail accounts open in different tabs. Each tab scans
-its own account.
+its own account. If Gmail doesn't show the address in the tab title (common
+with Workspace branding), sign in with that tab's account when Google asks.
 
 ## Develop
 

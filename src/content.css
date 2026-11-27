@@ -1,5 +1,5 @@
 #ai-toggle {
-  position: fixed; left: 16px; bottom: 16px; z-index: 1000;
+  position: fixed; left: 16px; bottom: 16px; z-index: 2147483000;
   font: 500 13px/1 "Google Sans", Roboto, Arial, sans-serif;
   padding: 10px 14px; border-radius: 18px; border: 0; cursor: pointer;
   background: #c2e7ff; color: #001d35; box-shadow: 0 1px 3px rgba(0,0,0,.25);
@@ -9,7 +9,7 @@
 #ai-panel {
   --ai-bg: #fff; --ai-fg: #1f1f1f; --ai-muted: #5f6368; --ai-hover: #f1f3f4;
   --ai-active: #d3e3fd; --ai-badge: #0b57d0; --ai-border: #dadce0;
-  position: fixed; left: 16px; bottom: 60px; z-index: 1000;
+  position: fixed; left: 16px; bottom: 60px; z-index: 2147483000;
   width: 280px; max-height: 70vh; display: flex; flex-direction: column;
   background: var(--ai-bg); color: var(--ai-fg);
   border: 1px solid var(--ai-border); border-radius: 12px;
