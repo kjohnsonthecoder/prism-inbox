@@ -1,0 +1,152 @@
+// Service worker: signs in to Google, reads message headers through the Gmail
+// API and hands alias summaries to the content script.
+//
+// Nothing is written to disk. Tokens and scan results live in
+// chrome.storage.session, which Chrome clears when the browser closes.
+
+import { summarize, queryForAddress, queryForDomain, RECIPIENT_HEADERS } from './aliases.js';
+import { CLIENT_ID } from './config.js';
+
+const API = 'https://gmail.googleapis.com/gmail/v1/users/me';
+const SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
+const CONCURRENCY = 10;
+
+// ---------- auth ----------
+
+async function getToken(account, interactive) {
+  const key = `token:${account}`;
+  const cached = (await chrome.storage.session.get(key))[key];
+  if (cached && cached.expiresAt > Date.now() + 60_000) return cached.token;
+
+  if (!CLIENT_ID || CLIENT_ID.startsWith('YOUR_')) {
+    throw new Error('No OAuth client ID set. See README, "Set up your Google sign-in".');
+  }
+  const redirect = chrome.identity.getRedirectURL();
+  const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+  url.search = new URLSearchParams({
+    client_id: CLIENT_ID,
+    response_type: 'token',
+    redirect_uri: redirect,
+    scope: SCOPE,
+    login_hint: account,
+    include_granted_scopes: 'true',
+    ...(interactive ? {} : { prompt: 'none' }),
+  }).toString();
+
+  const result = await chrome.identity.launchWebAuthFlow({ url: url.toString(), interactive });
+  const params = new URLSearchParams(new URL(result).hash.slice(1));
+  const token = params.get('access_token');
+  if (!token) throw new Error(params.get('error') || 'Sign-in failed');
+  const expiresAt = Date.now() + Number(params.get('expires_in') || 3600) * 1000;
+  await chrome.storage.session.set({ [key]: { token, expiresAt } });
+  return token;
+}
+
+async function token(account) {
+  try {
+    return await getToken(account, false);
+  } catch {
+    return getToken(account, true);
+  }
+}
+
+async function gmail(account, path, params = {}) {
+  const url = new URL(API + path);
+  for (const [k, v] of Object.entries(params)) {
+    for (const item of [].concat(v)) url.searchParams.append(k, item);
+  }
+  const res = await fetch(url, { headers: { Authorization: `Bearer ${await token(account)}` } });
+  if (res.status === 401) {
+    await chrome.storage.session.remove(`token:${account}`);
+    throw new Error('Google sign-in expired. Click Rescan to sign in again.');
+  }
+  if (!res.ok) throw new Error(`Gmail API ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  return res.json();
+}
+
+// ---------- helpers ----------
+
+async function pool(items, limit, fn) {
+  const out = new Array(items.length);
+  let next = 0;
+  async function worker() {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i]);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
+}
+
+function headerMap(message) {
+  const map = {};
+  for (const { name, value } of message.payload?.headers || []) {
+    const key = RECIPIENT_HEADERS.find((h) => h.toLowerCase() === name.toLowerCase());
+    if (key) map[key] = map[key] ? `${map[key]}, ${value}` : value;
+  }
+  return map;
+}
+
+// ---------- scan ----------
+
+async function scan(account, depth) {
+  const profile = await gmail(account, '/profile');
+  const primary = profile.emailAddress.toLowerCase();
+  if (primary !== account.toLowerCase()) {
+    throw new Error(`Signed in as ${primary}, but this Gmail tab is ${account}. Rescan and pick ${account}.`);
+  }
+
+  let sendAs = [];
+  try {
+    sendAs = (await gmail(account, '/settings/sendAs')).sendAs?.map((s) => s.sendAsEmail) || [];
+  } catch { /* not fatal: Delivered-To still reveals aliases */ }
+
+  const ids = [];
+  let pageToken;
+  do {
+    const page = await gmail(account, '/messages', {
+      q: '-in:sent -in:drafts -in:chats',
+      maxResults: Math.min(500, depth - ids.length),
+      ...(pageToken ? { pageToken } : {}),
+    });
+    ids.push(...(page.messages || []).map((m) => m.id));
+    pageToken = page.nextPageToken;
+  } while (pageToken && ids.length < depth);
+
+  const messages = await pool(ids, CONCURRENCY, async (id) => headerMap(
+    await gmail(account, `/messages/${id}`, { format: 'metadata', metadataHeaders: RECIPIENT_HEADERS }),
+  ));
+
+  const groups = summarize(messages, sendAs, primary);
+  for (const g of groups) {
+    g.query = queryForDomain(g.domain);
+    for (const a of g.aliases) a.query = queryForAddress(a.address);
+  }
+
+  // Unread-in-inbox counts, one cheap list call per row.
+  const rows = groups.flatMap((g) => [g, ...g.aliases]);
+  await pool(rows, CONCURRENCY, async (row) => {
+    const r = await gmail(account, '/messages', { q: `in:inbox is:unread ${row.query}`, maxResults: 1 });
+    row.unread = r.resultSizeEstimate || 0;
+  });
+
+  const result = { account: primary, scanned: ids.length, groups, at: Date.now() };
+  await chrome.storage.session.set({ [`scan:${primary}`]: result });
+  return result;
+}
+
+chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
+  (async () => {
+    if (msg.type === 'cached') {
+      const key = `scan:${msg.account.toLowerCase()}`;
+      return (await chrome.storage.session.get(key))[key] || null;
+    }
+    if (msg.type === 'scan') return scan(msg.account, msg.depth || 1000);
+    throw new Error(`Unknown message ${msg.type}`);
+  })().then(
+    (data) => reply({ ok: true, data }),
+    (err) => reply({ ok: false, error: String(err.message || err) }),
+  );
+  return true; // async reply
+});

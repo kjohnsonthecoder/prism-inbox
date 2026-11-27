@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Prism Inbox",
+  "version": "0.1.0",
+  "description": "Split your Gmail inbox by the alias or domain each email was sent to.",
+  "permissions": ["identity", "storage"],
+  "host_permissions": ["https://gmail.googleapis.com/*"],
+  "background": { "service_worker": "src/background.js", "type": "module" },
+  "content_scripts": [
+    {
+      "matches": ["https://mail.google.com/*"],
+      "js": ["src/content.js"],
+      "css": ["src/content.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}
