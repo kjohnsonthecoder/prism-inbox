@@ -49,7 +49,7 @@ Certify all three:
 
 ## Privacy policy URL
 
-The public URL where `store/privacy-policy.md` is posted (see SUBMITTING.md, step 1).
+https://github.com/kjohnsonthecoder/prism-inbox/blob/main/store/privacy-policy.md
 
 ## Edge: notes for certification
 

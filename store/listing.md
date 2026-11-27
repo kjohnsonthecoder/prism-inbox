@@ -11,6 +11,12 @@ Prism Inbox
 
 Split your Gmail inbox by the alias or domain each email was sent to.
 
+## Links
+
+- Website / homepage: https://github.com/kjohnsonthecoder/prism-inbox
+- Support: https://github.com/kjohnsonthecoder/prism-inbox/issues
+- Privacy policy: https://github.com/kjohnsonthecoder/prism-inbox/blob/main/store/privacy-policy.md
+
 ## Category
 
 - Chrome Web Store: **Productivity → Communication**
@@ -63,7 +69,7 @@ People who juggle several businesses or brands on one Google account through
 domain aliases, send-as addresses or plus-addresses. If all your mail goes to
 one address, you don't need it.
 
-Open source under the MIT license.
+Open source under the MIT license: https://github.com/kjohnsonthecoder/prism-inbox
 
 ## Screenshots (1280×800, in this order)
 
