@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 840" width="760" height="840" role="img" aria-labelledby="t d">
+  <title id="t">Why Prism exists</title>
+  <desc id="d">One parent organization runs one Google Workspace on a primary domain. Several business domains are added as aliases, and all of their mail lands in one Gmail inbox. Prism splits that inbox back out by alias.</desc>
+  <style>
+    :root {
+      --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --line: #8c959f;
+      --card: #f6f8fa; --card-stroke: #d0d7de;
+      --org: #0d2a4a; --org-fg: #ffffff; --org-muted: #a9c7ea;
+      --ws: #1a73e8; --ws-fg: #ffffff;
+      --dom: #e8f0fe; --dom-stroke: #8ab4f8; --dom-fg: #0b3d91;
+      --inbox: #e6f4ea; --inbox-stroke: #34a853; --inbox-fg: #137333;
+      --prism: #fff8e1; --prism-stroke: #f9ab00; --prism-fg: #8a5a00;
+      --c1: #188038; --c2: #5f6368; --c3: #8430ce; --c4: #c5221f;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --line: #6e7681;
+        --card: #161b22; --card-stroke: #30363d;
+        --org: #16263b; --org-fg: #ffffff; --org-muted: #8fb4e3;
+        --ws: #2b6fd6; --ws-fg: #ffffff;
+        --dom: #10233f; --dom-stroke: #3b6fb6; --dom-fg: #c6dafc;
+        --inbox: #0f2a19; --inbox-stroke: #2ea043; --inbox-fg: #7ee2a0;
+        --prism: #2b2210; --prism-stroke: #d29922; --prism-fg: #f2cc60;
+        --c1: #3fb950; --c2: #9198a1; --c3: #bc8cff; --c4: #ff7b72;
+      }
+    }
+    svg { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    .bg { fill: var(--bg); }
+    .line { stroke: var(--line); stroke-width: 2; fill: none; }
+    .arrow { fill: var(--line); }
+    .eyebrow { font-size: 12px; letter-spacing: 1.2px; text-transform: uppercase; }
+    .h { font-size: 19px; font-weight: 700; }
+    .s { font-size: 14px; }
+    .xs { font-size: 12.5px; }
+    .mid { text-anchor: middle; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" class="arrow"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" width="760" height="840" rx="16"/>
+
+  <!-- Parent organization -->
+  <rect x="190" y="24" width="380" height="96" rx="14" style="fill: var(--org)"/>
+  <text x="380" y="52" class="eyebrow mid" style="fill: var(--org-muted)">Parent organization</text>
+  <text x="380" y="80" class="h mid" style="fill: var(--org-fg)">Acme Holdings LLC</text>
+  <text x="380" y="104" class="s mid" style="fill: var(--org-muted)">One owner, several businesses</text>
+
+  <path class="line" d="M380 120 V150" marker-end="url(#a)"/>
+
+  <!-- Google Workspace -->
+  <rect x="230" y="154" width="300" height="70" rx="14" style="fill: var(--ws)"/>
+  <text x="380" y="184" class="h mid" style="fill: var(--ws-fg)">Google Workspace</text>
+  <text x="380" y="207" class="s mid" style="fill: var(--ws-fg); opacity: .85">One account, one admin</text>
+
+  <path class="line" d="M380 224 V254" marker-end="url(#a)"/>
+
+  <!-- Primary domain -->
+  <rect x="210" y="258" width="340" height="80" rx="14" style="fill: var(--dom); stroke: var(--dom-stroke); stroke-width: 1.5"/>
+  <text x="380" y="282" class="eyebrow mid" style="fill: var(--dom-fg); opacity: .8">Primary domain</text>
+  <text x="380" y="308" class="h mid" style="fill: var(--dom-fg)">acme.com</text>
+  <text x="380" y="328" class="xs mid" style="fill: var(--dom-fg); opacity: .8">Business domains added as aliases</text>
+
+  <!-- Fan out to aliases -->
+  <path class="line" d="M380 338 V360 M100 360 H660 M100 360 V384 M280 360 V384 M480 360 V384 M660 360 V384"/>
+
+  <!-- Alias cards -->
+  <g>
+    <rect x="22" y="386" width="156" height="78" rx="12" style="fill: var(--card); stroke: var(--c1); stroke-width: 1.5"/>
+    <text x="100" y="416" class="h mid" style="fill: var(--c1); font-size: 17px">Acme Homes</text>
+    <text x="100" y="440" class="xs mid" style="fill: var(--fg)">acmehomes.app</text>
+  </g>
+  <g>
+    <rect x="196" y="386" width="168" height="78" rx="12" style="fill: var(--card); stroke: var(--c2); stroke-width: 1.5"/>
+    <text x="280" y="416" class="h mid" style="fill: var(--c2); font-size: 17px">Acme Labs</text>
+    <text x="280" y="440" class="xs mid" style="fill: var(--fg)">acmelabs.io</text>
+  </g>
+  <g>
+    <rect x="396" y="386" width="168" height="78" rx="12" style="fill: var(--card); stroke: var(--c3); stroke-width: 1.5"/>
+    <text x="480" y="416" class="h mid" style="fill: var(--c3); font-size: 17px">Acme Audit</text>
+    <text x="480" y="440" class="xs mid" style="fill: var(--fg)">acmeaudit.com</text>
+  </g>
+  <g>
+    <rect x="582" y="386" width="156" height="78" rx="12" style="fill: var(--card); stroke: var(--c4); stroke-width: 1.5"/>
+    <text x="660" y="416" class="h mid" style="fill: var(--c4); font-size: 17px">Acme Studio</text>
+    <text x="660" y="440" class="xs mid" style="fill: var(--fg)">acmestudio.co</text>
+  </g>
+
+  <!-- Converge into one inbox -->
+  <path class="line" d="M100 464 V488 M280 464 V488 M480 464 V488 M660 464 V488 M100 488 H660 M380 488 V514" marker-end="url(#a)"/>
+
+  <rect x="150" y="518" width="460" height="84" rx="14" style="fill: var(--inbox); stroke: var(--inbox-stroke); stroke-width: 1.5"/>
+  <text x="380" y="550" class="h mid" style="fill: var(--inbox-fg)">One Gmail inbox</text>
+  <text x="380" y="576" class="s mid" style="fill: var(--fg)">Every business's mail, all mixed together</text>
+  <text x="380" y="594" class="xs mid" style="fill: var(--muted)">Search and labels can't tell which address it was sent to</text>
+
+  <path class="line" d="M380 602 V632" marker-end="url(#a)"/>
+
+  <!-- Prism splits it back out -->
+  <rect x="60" y="636" width="640" height="176" rx="14" style="fill: var(--prism); stroke: var(--prism-stroke); stroke-width: 1.5"/>
+  <text x="380" y="668" class="h mid" style="fill: var(--prism-fg)">◆ Prism Inbox</text>
+  <text x="380" y="692" class="s mid" style="fill: var(--fg)">Reads where each email was delivered and splits the inbox back out</text>
+
+  <g class="xs">
+    <rect x="84" y="714" width="140" height="34" rx="17" style="fill: var(--card); stroke: var(--c1)"/>
+    <text x="154" y="736" class="mid" style="fill: var(--c1); font-weight: 600">acmehomes.app</text>
+    <rect x="236" y="714" width="140" height="34" rx="17" style="fill: var(--card); stroke: var(--c2)"/>
+    <text x="306" y="736" class="mid" style="fill: var(--c2); font-weight: 600">acmelabs.io</text>
+    <rect x="388" y="714" width="140" height="34" rx="17" style="fill: var(--card); stroke: var(--c3)"/>
+    <text x="458" y="736" class="mid" style="fill: var(--c3); font-weight: 600">acmeaudit.com</text>
+    <rect x="540" y="714" width="140" height="34" rx="17" style="fill: var(--card); stroke: var(--c4)"/>
+    <text x="610" y="736" class="mid" style="fill: var(--c4); font-weight: 600">acmestudio.co</text>
+  </g>
+  <text x="380" y="784" class="s mid" style="fill: var(--muted)">One inbox per business, inside Gmail, with unread counts</text>
+</svg>
