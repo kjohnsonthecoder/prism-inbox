@@ -45,7 +45,7 @@
 
   function row({ label, title, unread, count, query, indent, toggle, open }) {
     const active = query ? activeQuery() === query : !activeQuery() && /^#inbox/.test(location.hash || '#inbox');
-    const hint = count != null ? ` (${count} recent, ${unread || 0} unread in inbox)` : '';
+    const hint = count != null ? ` (${unread || 0} unread in inbox, ${count} recent messages scanned)` : '';
     const r = el('div', { className: `ai-row${indent ? ' ai-indent' : ''}${active ? ' ai-active' : ''}`, title: (title || label) + hint });
     if (toggle) {
       r.append(el('button', {
@@ -58,6 +58,7 @@
     }
     r.append(el('span', { className: 'ai-label', textContent: label }));
     if (unread) r.append(el('span', { className: 'ai-unread', textContent: unread }));
+    else if (count != null) r.append(el('span', { className: 'ai-count', textContent: count }));
     r.onclick = () => { go(query); render(); };
     return r;
   }
