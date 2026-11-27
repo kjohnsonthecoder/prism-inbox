@@ -5,12 +5,18 @@
   const expanded = new Set();
   let state = { status: 'idle', data: null, error: null };
 
+  // Best effort: Workspace accounts with a custom mail title or a branded
+  // account button may not expose the address. The panel still works without
+  // it; the background then uses whichever account the user signs in with.
   function currentAccount() {
     const fromTitle = document.title.match(EMAIL_RE);
     if (fromTitle) return fromTitle[0].toLowerCase();
-    const btn = document.querySelector('a[aria-label*="@"][href*="accounts.google.com"]');
-    const fromButton = btn?.getAttribute('aria-label')?.match(EMAIL_RE);
-    return fromButton ? fromButton[0].toLowerCase() : null;
+    for (const node of document.querySelectorAll('[aria-label*="@"], [data-email]')) {
+      const text = node.getAttribute('data-email') || node.getAttribute('aria-label');
+      const m = text && text.match(EMAIL_RE);
+      if (m && node.closest('header, [role="banner"]')) return m[0].toLowerCase();
+    }
+    return null;
   }
 
   function send(msg) {
@@ -97,7 +103,6 @@
 
   async function runScan() {
     const account = currentAccount();
-    if (!account) { state = { ...state, error: 'Could not tell which Gmail account this tab is.' }; return render(); }
     state = { ...state, status: 'loading', error: null };
     render();
     try {
@@ -129,7 +134,7 @@
       el('div', { className: 'ai-foot' }),
     );
     const toggle = el('button', {
-      id: 'ai-toggle', textContent: '◆ Prism', title: 'Prism Inbox: split by alias',
+      type: 'button', id: 'ai-toggle', textContent: '◆ Prism', title: 'Prism Inbox: split by alias',
       onclick: () => { panel.classList.toggle('ai-hidden'); render(); },
     });
     document.body.append(panel, toggle);
@@ -138,8 +143,26 @@
     loadCached();
   }
 
-  // Gmail builds its UI after load; wait until the title carries the account.
+  function togglePanel(show) {
+    mount();
+    const panel = document.getElementById('ai-panel');
+    panel.classList.toggle('ai-hidden', show === undefined ? undefined : !show);
+    render();
+  }
+
+  // The toolbar icon also opens the panel, in case the in-page button is
+  // covered by Gmail's layout.
+  chrome.runtime.onMessage.addListener((msg) => {
+    if (msg?.type === 'toggle') togglePanel();
+  });
+
+  // Mount as soon as the page has a body. Don't wait for Gmail to finish
+  // building its UI or to expose the account address.
+  if (document.body) mount();
+  else document.addEventListener('DOMContentLoaded', mount, { once: true });
+  // Retry the cached scan once Gmail has put the address in the title.
+  let tries = 0;
   const timer = setInterval(() => {
-    if (currentAccount()) { clearInterval(timer); mount(); }
+    if (currentAccount() || ++tries > 40) { clearInterval(timer); loadCached(); }
   }, 500);
 })();
