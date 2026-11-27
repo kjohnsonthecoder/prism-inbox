@@ -68,6 +68,10 @@ Click its ⟳ button to scan. The first scan asks you to sign in with the accoun
 in that tab. It reads the 200 most recent messages. Gmail allows each user 6,000 API units a minute and each message costs 20, so the extension paces itself and may take up to a minute.
 Domains with several addresses expand to show each one.
 
+You only scan once. After that, Prism checks for changes every 45 seconds
+while the Gmail tab is visible (2 quota units when nothing changed), and
+updates counts, new aliases and any open alias inbox on its own.
+
 If Gmail's menu can't be found, a **◆ Prism** button appears in the
 bottom-left corner instead. The extension's toolbar icon always opens it.
 
