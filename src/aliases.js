@@ -116,3 +116,29 @@ export function queryForAddress(address) {
 export function queryForDomain(domain) {
   return `{deliveredto:${domain} to:${domain} cc:${domain}}`;
 }
+
+/**
+ * Attach a Gmail search query to every group and alias row.
+ *
+ * Workspace rewrites Delivered-To on alias mail to the primary address, so a
+ * plain query for the primary (or its domain) would also match everything
+ * sent to the aliases. Rows that cover the primary therefore exclude mail
+ * addressed to the user's other aliases, matching how messages are credited.
+ */
+export function attachQueries(groups, primary) {
+  const p = primary.toLowerCase();
+  const all = groups.flatMap((g) => g.aliases.map((a) => a.address));
+  const exclude = (keep) => {
+    const others = all.filter((a) => !keep.includes(a));
+    if (!others.length) return '';
+    return ' -{' + others.map((a) => `to:"${a}" cc:"${a}"`).join(' ') + '}';
+  };
+  for (const g of groups) {
+    const members = g.aliases.map((a) => a.address);
+    g.query = queryForDomain(g.domain) + (members.includes(p) ? exclude(members) : '');
+    for (const a of g.aliases) {
+      a.query = queryForAddress(a.address) + (a.address === p ? exclude([p]) : '');
+    }
+  }
+  return groups;
+}

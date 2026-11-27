@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseAddresses, stripPlus, makeOwnershipMatcher, aliasesForMessage,
-  summarize, queryForAddress, queryForDomain,
+  summarize, queryForAddress, queryForDomain, attachQueries,
 } from '../src/aliases.js';
 
 const PRIMARY = 'me@primary.example';
@@ -73,4 +73,24 @@ test('domains seen in Delivered-To count as own even without send-as', () => {
   assert.equal(groups.length, 1);
   assert.equal(groups[0].domain, 'third.example');
   assert.equal(groups[0].count, 2);
+});
+
+test('primary rows exclude mail sent to the other aliases', () => {
+  const groups = summarize([
+    { 'Delivered-To': PRIMARY, To: PRIMARY },
+    { 'Delivered-To': PRIMARY, To: 'admin@second.example' },
+    { 'Delivered-To': PRIMARY, To: 'sales@primary.example' },
+  ], ['x@second.example'], PRIMARY);
+  attachQueries(groups, PRIMARY);
+  const prim = groups.find((g) => g.domain === 'primary.example');
+  const me = prim.aliases.find((a) => a.address === PRIMARY);
+  assert.match(me.query, /-\{.*to:"admin@second\.example"/);
+  assert.match(me.query, /-\{.*to:"sales@primary\.example"/);
+  assert.ok(!/-\{[^}]*to:"me@primary/.test(me.query));
+  // primary's domain group excludes only other-domain aliases
+  assert.match(prim.query, /-\{to:"admin@second\.example" cc:"admin@second\.example"\}$/);
+  // a non-primary alias gets no exclusion
+  const second = groups.find((g) => g.domain === 'second.example');
+  assert.equal(second.aliases[0].query, queryForAddress('admin@second.example'));
+  assert.equal(second.query, queryForDomain('second.example'));
 });

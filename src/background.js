@@ -4,7 +4,7 @@
 // Nothing is written to disk. Tokens and scan results live in
 // chrome.storage.session, which Chrome clears when the browser closes.
 
-import { summarize, queryForAddress, queryForDomain, RECIPIENT_HEADERS } from './aliases.js';
+import { summarize, attachQueries, RECIPIENT_HEADERS } from './aliases.js';
 import { CLIENT_ID } from './config.js';
 
 const API = 'https://gmail.googleapis.com/gmail/v1/users/me';
@@ -119,16 +119,23 @@ async function scan(account, depth) {
   ));
 
   const groups = summarize(messages, sendAs, primary);
-  for (const g of groups) {
-    g.query = queryForDomain(g.domain);
-    for (const a of g.aliases) a.query = queryForAddress(a.address);
-  }
+  attachQueries(groups, primary);
 
-  // Unread-in-inbox counts, one cheap list call per row.
+  // Unread conversations in the inbox, counted the way Gmail's own inbox
+  // badge counts them (threads, not messages). resultSizeEstimate is too
+  // rough, so page through the ids and count them.
   const rows = groups.flatMap((g) => [g, ...g.aliases]);
   await pool(rows, CONCURRENCY, async (row) => {
-    const r = await gmail(account, '/messages', { q: `in:inbox is:unread ${row.query}`, maxResults: 1 });
-    row.unread = r.resultSizeEstimate || 0;
+    let n = 0;
+    let pageToken;
+    do {
+      const r = await gmail(account, '/threads', {
+        q: `in:inbox is:unread ${row.query}`, maxResults: 500, ...(pageToken ? { pageToken } : {}),
+      });
+      n += (r.threads || []).length;
+      pageToken = r.nextPageToken;
+    } while (pageToken && n < 5000);
+    row.unread = n;
   });
 
   const result = { account: primary, scanned: ids.length, groups, at: Date.now() };
