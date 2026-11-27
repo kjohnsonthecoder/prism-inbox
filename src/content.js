@@ -10,6 +10,12 @@
   let view = null;
   let lastNavClick = 0;
   let setup = null; // { clientId, redirectUri }
+  let lastRefreshed = 0; // last successful scan or background check
+
+  function stamp(ms) {
+    if (!ms) return '';
+    return new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  }
 
   // ---------- helpers ----------
 
@@ -240,6 +246,10 @@
     });
     section.replaceChildren(
       el('div', { className: 'ai-nav-head' }, el('span', { textContent: 'Aliases' }), scanBtn),
+      lastRefreshed ? el('div', {
+        className: 'ai-stamp', textContent: `Last refreshed ${stamp(lastRefreshed)}`,
+        title: new Date(lastRefreshed).toLocaleString(),
+      }) : null,
       ...rowDefs().map((d) => buildRow(d, 'ai-nav-row')),
       ...statusNotes(),
     );
@@ -272,9 +282,7 @@
       ...rowDefs().map((d) => buildRow(d, 'ai-row')),
       ...statusNotes(),
     );
-    panel.querySelector('.ai-foot').textContent = scan.data
-      ? `Scanned ${scan.data.scanned} recent messages, ${new Date(scan.data.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
-      : '';
+    panel.querySelector('.ai-foot').textContent = lastRefreshed ? `Last refreshed ${stamp(lastRefreshed)}` : '';
     const btn = panel.querySelector('.ai-scan');
     btn.textContent = scan.data ? 'Rescan' : 'Scan';
     btn.disabled = scan.status === 'loading';
@@ -311,6 +319,7 @@
       if (view !== v) return;
       v.threads = append ? [...v.threads, ...res.threads] : res.threads;
       v.next = res.nextPageToken;
+      v.loadedAt = Date.now();
     } catch (e) {
       if (view === v) v.error = e.message;
     }
@@ -388,6 +397,7 @@
         el('button', { type: 'button', className: 'ai-view-close', textContent: '←', title: 'Back to Gmail', onclick: closeView }),
         el('div', { className: 'ai-view-title', textContent: view.label }),
         el('div', { className: 'ai-tabs' }, tab('inbox', 'Inbox'), tab('all', 'All mail')),
+        view.loadedAt ? el('span', { className: 'ai-view-stamp', textContent: `Last refreshed ${stamp(view.loadedAt)}` }) : null,
         el('button', { type: 'button', className: 'ai-view-refresh', textContent: '⟳', title: 'Refresh', onclick: () => loadThreads(false, true) }),
       ),
       list,
@@ -402,6 +412,7 @@
     renderAll();
     try {
       scan = { status: 'idle', data: await send({ type: 'scan', account: currentAccount() }), error: null };
+      lastRefreshed = Date.now();
     } catch (e) {
       scan = { ...scan, status: 'idle', error: e.message };
     }
@@ -413,7 +424,7 @@
     if (!account) return;
     try {
       const data = await send({ type: 'cached', account });
-      if (data) { scan = { ...scan, data }; renderAll(); }
+      if (data) { scan = { ...scan, data }; lastRefreshed = lastRefreshed || data.at; renderAll(); }
     } catch { /* ignore */ }
   }
 
@@ -479,6 +490,10 @@
     syncing = true;
     try {
       const res = await send({ type: 'sync', account: currentAccount() });
+      lastRefreshed = Date.now();
+      if (view && !view.hidden && !res?.changed) view.loadedAt = lastRefreshed; // nothing new: list is current
+      renderNav(); renderPanel();
+      if (view && !view.hidden && !res?.changed) renderView();
       if (res?.changed && res.data) {
         scan = { ...scan, data: res.data };
         renderAll();

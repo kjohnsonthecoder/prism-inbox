@@ -3,11 +3,13 @@
 :root {
   --ai-bg: #fff; --ai-fg: #1f1f1f; --ai-muted: #5f6368; --ai-hover: #f2f6fc;
   --ai-active: #d3e3fd; --ai-badge: #0b57d0; --ai-border: #e0e3e7;
+  --ai-pill-bg: #0b57d0; --ai-pill-fg: #fff; --ai-unread-fg: #0b57d0;
   --ai-row-hover: #eaf1fb; --ai-unread-bg: #fff; --ai-read-bg: #f2f6fc;
 }
 :root.ai-dark {
   --ai-bg: #1f1f1f; --ai-fg: #e3e3e3; --ai-muted: #a8abaf; --ai-hover: #2d2f31;
   --ai-active: #394457; --ai-badge: #a8c7fa; --ai-border: #3c4043;
+  --ai-pill-bg: #a8c7fa; --ai-pill-fg: #062e6f; --ai-unread-fg: #a8c7fa;
   --ai-row-hover: #2d2f31; --ai-unread-bg: #1f1f1f; --ai-read-bg: #262728;
 }
 
@@ -24,13 +26,16 @@
 }
 .ai-nav-scan:hover { background: var(--ai-hover); }
 .ai-nav-scan:disabled { cursor: default; opacity: .6; }
+.ai-stamp { padding: 0 12px 4px 26px; font-size: 11px; color: var(--ai-muted); }
+.ai-view-stamp { font-size: 12px; color: var(--ai-muted); white-space: nowrap; }
 .ai-nav-row {
   display: flex; align-items: center; gap: 4px; height: 32px;
   padding: 0 12px 0 10px; margin-right: 16px; border-radius: 0 16px 16px 0; cursor: pointer;
 }
 .ai-nav-row:hover { background: var(--ai-hover); }
 .ai-nav-row.ai-active { background: var(--ai-active); font-weight: 700; }
-.ai-nav-row.ai-has-unread .ai-label { font-weight: 700; }
+.ai-has-unread .ai-label { font-weight: 700; color: var(--ai-unread-fg); }
+.ai-has-unread.ai-active .ai-label { color: inherit; }
 .ai-nav-row.ai-indent { padding-left: 36px; }
 html:not(.ai-has-nav) #ai-nav, #ai-nav.ai-narrow { display: none; }
 html.ai-has-nav #ai-toggle { display: none; }
@@ -39,7 +44,11 @@ html.ai-has-nav #ai-toggle { display: none; }
 .ai-caret, .ai-caret-spacer { width: 16px; flex: none; text-align: center; font-size: 11px; }
 .ai-caret { border: 0; background: transparent; cursor: pointer; color: var(--ai-muted); padding: 0; }
 .ai-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ai-unread { font-weight: 700; font-size: 12px; color: var(--ai-fg); }
+.ai-unread {
+  flex: none; min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box;
+  border-radius: 10px; text-align: center; font: 700 12px/20px "Google Sans", Roboto, Arial, sans-serif;
+  background: var(--ai-pill-bg); color: var(--ai-pill-fg);
+}
 .ai-note { padding: 4px 16px 4px 30px; color: var(--ai-muted); font-size: 12px; line-height: 16px; }
 .ai-error { color: #d93025; }
 
