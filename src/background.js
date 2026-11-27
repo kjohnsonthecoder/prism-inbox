@@ -347,6 +347,11 @@ async function listThreads(account, query, scope, pageToken) {
   return { threads, nextPageToken: page.nextPageToken || null };
 }
 
+// First install: open the setup guide so people know they need a client ID.
+chrome.runtime.onInstalled.addListener(({ reason }) => {
+  if (reason === 'install') chrome.runtime.openOptionsPage();
+});
+
 // Toolbar icon: open the panel on a Gmail tab, or open Gmail.
 chrome.action.onClicked.addListener(async (tab) => {
   if (tab.url?.startsWith('https://mail.google.com/')) {
@@ -369,6 +374,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     }
     if (msg.type === 'setup') return setupInfo();
     if (msg.type === 'setClientId') return setClientId(msg.clientId);
+    if (msg.type === 'openOptions') return chrome.runtime.openOptionsPage();
     if (msg.type === 'scan') return scan(msg.account, msg.depth || 200);
     if (msg.type === 'sync') return sync(msg.account);
     if (msg.type === 'list') return listThreadsCached(msg.account, msg.query, msg.scope, msg.pageToken, msg.force);

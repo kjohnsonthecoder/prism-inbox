@@ -1,0 +1,114 @@
+<!doctype html>
+<!-- Store screenshot harness: a generic mail layout with dummy Acme data.
+     Loads the real src/content.js and src/content.css with a stubbed
+     chrome.runtime. Run: node scripts/screenshots.cjs -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Inbox (12) - jordan@acme.example - Mail</title>
+<link rel="stylesheet" href="../../src/content.css">
+<style>
+  body { margin: 0; font: 14px Roboto, Arial, sans-serif; background: #f6f8fc; color: #1f1f1f; }
+  .dark body, body.dark { background: #1b1b1f; color: #e3e3e3; }
+  header { height: 64px; display: flex; align-items: center; gap: 16px; padding: 0 20px; }
+  .logo { display: flex; align-items: center; gap: 10px; font-size: 22px; color: #444746; width: 220px; }
+  .logo i { width: 32px; height: 24px; border-radius: 6px; background: linear-gradient(135deg,#7b8cff,#4f5bd5); display: inline-block; }
+  .search { flex: 1; max-width: 720px; height: 46px; border-radius: 24px; background: #eaf1fb; display: flex; align-items: center; padding: 0 20px; color: #5f6368; }
+  .avatar { margin-left: auto; width: 32px; height: 32px; border-radius: 50%; background: #e37400; color: #fff; display: grid; place-items: center; font-weight: 500; }
+  .wrap { display: flex; height: calc(100vh - 64px); }
+  nav { width: 256px; padding-top: 4px; }
+  .compose { margin: 4px 0 16px 8px; display: inline-flex; align-items: center; gap: 12px; padding: 18px 24px; border-radius: 16px; background: #c2e7ff; font-weight: 500; }
+  nav a { display: flex; align-items: center; height: 32px; padding: 0 12px 0 26px; margin-right: 16px; border-radius: 0 16px 16px 0; color: inherit; text-decoration: none; }
+  nav a.on { background: #d3e3fd; font-weight: 700; }
+  nav a b { margin-left: auto; font-size: 12px; }
+  main { flex: 1; background: #fff; border-radius: 16px; margin: 0 16px 16px 0; overflow: hidden; }
+  .toolbar { height: 48px; border-bottom: 1px solid #eee; }
+  .row { display: flex; gap: 16px; height: 40px; align-items: center; padding: 0 16px; border-bottom: 1px solid #f1f3f4; }
+  .row .f { width: 180px; font-weight: 700; } .row .s { flex: 1; color: #5f6368; } .row .d { font-size: 12px; font-weight: 700; }
+  body.dark header .logo, body.dark .search { color: #c4c7c5; } body.dark .search { background: #2a2a2e; }
+  body.dark main { background: #232327; } body.dark nav a.on { background: #3b4a6b; } body.dark .compose { background: #33475b; }
+  body.dark .row { border-color: #2f2f33; } body.dark .row .s { color: #a8abaf; } body.dark .toolbar { border-color: #2f2f33; }
+</style>
+<script>
+  const params = new URLSearchParams(location.search);
+  if (params.get('dark')) document.documentElement.classList.add('dark');
+  const MIN = 60_000, now = Date.now();
+  const q = (a) => `{deliveredto:${a} to:${a} cc:${a}}`;
+  const alias = (address, unread, count) => ({ address, unread, count, query: q(address) });
+  const DATA = {
+    account: 'jordan@acme.example', scanned: 200, at: now - 2 * MIN,
+    groups: [
+      { domain: 'acmeshop.example', unread: 7, count: 86, query: '{deliveredto:@acmeshop.example}',
+        aliases: [alias('orders@acmeshop.example', 5, 52), alias('support@acmeshop.example', 2, 30), alias('hello@acmeshop.example', 0, 4)] },
+      { domain: 'acme.example', unread: 3, count: 61, query: '{deliveredto:@acme.example}',
+        aliases: [alias('jordan@acme.example', 3, 49), alias('billing@acme.example', 0, 12)] },
+      { domain: 'acmelabs.example', unread: 2, count: 38, query: '{deliveredto:@acmelabs.example}',
+        aliases: [alias('team@acmelabs.example', 2, 38)] },
+      { domain: 'gmail.com', unread: 0, count: 15, query: q('jordan.acme+news@gmail.com'),
+        aliases: [alias('jordan.acme+news@gmail.com', 0, 15)] },
+    ],
+  };
+  const T = (h, sender, subject, snippet, unread) => ({ id: Math.random().toString(36).slice(2), senders: [sender], subject, snippet, unread, count: 1, date: now - h * 60 * MIN });
+  const THREADS = {
+    'orders@acmeshop.example': [
+      T(0.2, 'Storefront', 'New order #10482', 'Two items, paid by card. Ship by Friday.', true),
+      T(0.9, 'Storefront', 'New order #10481', 'One item, express shipping requested.', true),
+      T(2, 'Parcel Co.', 'Label ready for #10479', 'Your shipping label is ready to print.', true),
+      T(5, 'Storefront', 'New order #10478', 'Three items, gift wrap.', true),
+      T(8, 'Payments', 'Payout scheduled', 'Your weekly payout is on its way.', true),
+      T(26, 'Storefront', 'Refund processed for #10460', 'The customer has been refunded in full.', false),
+      T(30, 'Parcel Co.', 'Delivered: #10455', 'Your package was delivered.', false),
+      T(50, 'Storefront', 'New order #10451', 'One item, standard shipping.', false),
+    ],
+    'domain:acmeshop.example': null,
+  };
+  THREADS['domain:acmeshop.example'] = [
+    T(0.2, 'Storefront', 'New order #10482', 'Two items, paid by card. Ship by Friday.', true),
+    T(0.5, 'Sam Rivera', 'Question about sizing', 'Hi, does the medium run large? Thanks!', true),
+    T(0.9, 'Storefront', 'New order #10481', 'One item, express shipping requested.', true),
+    T(3, 'Alex Chen', 'Re: Where is my order?', 'Got it, thank you for the tracking link.', true),
+    T(8, 'Payments', 'Payout scheduled', 'Your weekly payout is on its way.', true),
+    T(28, 'Newsletter Tools', 'Your March campaign stats', 'Open rate 41%, click rate 6%.', false),
+  ];
+  window.chrome = { runtime: { lastError: null, onMessage: { addListener() {} }, sendMessage(msg, cb) {
+    const ok = (data) => setTimeout(() => cb({ ok: true, data }), 10);
+    switch (msg.type) {
+      case 'setup': return ok({ clientId: params.get('setup') ? '' : '1234-demo.apps.googleusercontent.com', redirectUri: 'https://abcdefghijklmnopabcdefghijklmnop.chromiumapp.org/' });
+      case 'cached': return ok(params.get('setup') ? null : DATA);
+      case 'scan': return ok(DATA);
+      case 'sync': return ok({ changed: false });
+      case 'list': {
+        const key = msg.query === DATA.groups[0].query ? 'domain:acmeshop.example' : 'orders@acmeshop.example';
+        return ok({ threads: THREADS[key], nextPageToken: null });
+      }
+    }
+    ok(null);
+  } } };
+</script>
+</head>
+<body>
+<header><div class="logo"><i></i>Mail</div><div class="search">Search mail</div><div class="avatar">J</div></header>
+<div class="wrap">
+  <nav role="navigation">
+    <div class="compose">✎ Compose</div>
+    <div class="folders">
+      <div><a href="#inbox" class="on">Inbox <b>12</b></a></div>
+      <div><a href="#starred">Starred</a></div>
+      <div><a href="#snoozed">Snoozed</a></div>
+      <div><a href="#sent">Sent</a></div>
+      <div><a href="#drafts">Drafts</a></div>
+      <div><a href="#all">All mail</a></div>
+    </div>
+  </nav>
+  <main role="main">
+    <div class="toolbar"></div>
+    <div class="row"><span class="f">Storefront</span><span class="s">New order #10482 - Two items, paid by card.</span><span class="d">10:42 AM</span></div>
+    <div class="row"><span class="f">Sam Rivera</span><span class="s">Question about sizing - Hi, does the medium run large?</span><span class="d">10:30 AM</span></div>
+    <div class="row"><span class="f">Acme Labs CI</span><span class="s">Build passed on main</span><span class="d">9:58 AM</span></div>
+    <div class="row"><span class="f">Payments</span><span class="s">Payout scheduled - Your weekly payout is on its way.</span><span class="d">8:10 AM</span></div>
+  </main>
+</div>
+<script>if (params.get('dark')) document.body.classList.add('dark');</script>
+<script src="../../src/content.js"></script>
+</body>
+</html>

@@ -49,6 +49,12 @@ better.
   sign-in token and the last scan live in `chrome.storage.session`, which
   Chrome clears when the browser closes. There's no server and no analytics.
 
+## Install
+
+From the Chrome Web Store or Edge Add-ons (once published), then follow the
+setup guide that opens. To publish a release, see
+[store/SUBMITTING.md](store/SUBMITTING.md).
+
 ## Install (unpacked)
 
 1. Clone this repo.
@@ -106,7 +112,9 @@ with Workspace branding), sign in with that tab's account when Google asks.
 ## Develop
 
 ```sh
-npm test   # unit tests for alias detection (Node 20+), no dependencies
+npm test          # unit tests for alias detection (Node 20+), no dependencies
+npm run package   # builds dist/prism-inbox-<version>.zip for the stores
+npm run screenshots  # rebuilds store images from store/mock (needs Playwright)
 ```
 
 - `src/aliases.js`: pure alias detection and query building (tested)
