@@ -8,6 +8,30 @@ mail.
 
 ![Panel](docs/panel.png)
 
+## Why Prism exists
+
+![One Workspace, several business domains as aliases, one inbox, split back out by Prism](docs/why-prism.svg)
+
+If you run more than one business, a common setup is a single Google Workspace
+on one primary domain, with every other business added as a domain alias.
+It's cheaper than a Workspace per business, it's one admin console, and you
+can send as any of them. The catch is that all of that mail lands in **one
+inbox**. A customer email for one business sits next to a vendor invoice for
+another, and nothing in Gmail tells you which address it was sent to.
+
+Search and filters only get you part of the way. `to:` misses BCC and list
+mail, filters need a rule per address and break when you add a domain, and
+labels pile up fast. Prism reads the delivery headers Gmail already has and
+gives each address and domain its own inbox, right inside Gmail.
+
+**Who it's for:** people juggling several businesses, brands, or side projects
+on one Workspace or Gmail account through domain aliases, send-as addresses,
+or plus-addresses.
+
+**Who it's not for:** if all your mail goes to one address, or you already
+keep each business in its own Google account, Gmail on its own will serve you
+better.
+
 ## How it works
 
 - **Finds your aliases on its own.** There's no list to maintain. Each scan reads
