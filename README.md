@@ -1,3 +1,76 @@
 # Prism Inbox
 
-Split your Gmail inbox by the alias or domain each email was sent to.
+Prism Inbox is a Chrome extension that splits your Gmail inbox by the address each email was
+sent to. If mail reaches you through plus-addresses (`you+shop@gmail.com`),
+send-as aliases, or Google Workspace secondary domains, you get one entry per
+address and per domain, with unread counts. Click one and Gmail shows only that
+mail.
+
+![Panel](docs/panel.png)
+
+## How it works
+
+- **Finds your aliases on its own.** There's no list to maintain. Each scan reads
+  the recipient headers (`Delivered-To`, `X-Original-To`, `To`, `Cc`) of your
+  recent mail through the Gmail API. An address counts as yours when it's your
+  primary address, one of your send-as aliases, a plus-variant of either, on a
+  domain you own, or one the receiving server stamped as `Delivered-To`.
+- **Stays inside Gmail.** Clicking an alias runs a normal Gmail search
+  (`{deliveredto:"x" to:"x" cc:"x"}`). Reading, replying and archiving work as
+  usual.
+- **Keeps nothing.** It asks for read-only access (`gmail.readonly`). The
+  sign-in token and the last scan live in `chrome.storage.session`, which
+  Chrome clears when the browser closes. There's no server and no analytics.
+
+## Install (unpacked)
+
+1. Clone this repo.
+2. Open `chrome://extensions`, turn on **Developer mode**, click **Load
+   unpacked**, and pick the repo folder.
+3. Copy the extension **ID** that Chrome shows. You need it in the next step.
+
+## Set up your Google sign-in
+
+Every user brings their own OAuth client. That way nobody's mail passes
+through someone else's Google Cloud project.
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), create a
+   project (or pick one) and enable the **Gmail API**.
+2. **OAuth consent screen:**
+   - Google Workspace account: choose **Internal**. Your domain can use it
+     right away, with no Google review.
+   - Personal Gmail: choose **External**, leave it in **Testing**, and add
+     yourself under **Test users**.
+   - Add the scope `.../auth/gmail.readonly`.
+3. **Credentials → Create credentials → OAuth client ID → Web application.**
+   Under **Authorized redirect URIs**, add
+   `https://<your-extension-id>.chromiumapp.org/`.
+4. Put the client ID in `src/config.js`, then click the reload icon on the
+   extension in `chrome://extensions`.
+
+> An unpacked extension's ID depends on its folder path. If you move the
+> folder, update the redirect URI.
+
+## Use
+
+Open Gmail and click **◆ Prism** in the bottom-left corner, then **Scan**.
+The first scan asks you to sign in with the account in that tab. It reads up to
+1,000 recent messages, which takes a few seconds. Domains with several
+addresses expand to show each one. **All inbox** takes you back.
+
+It works with several Gmail accounts open in different tabs. Each tab scans
+its own account.
+
+## Develop
+
+```sh
+npm test   # unit tests for alias detection (Node 20+), no dependencies
+```
+
+- `src/aliases.js`: pure alias detection and query building (tested)
+- `src/background.js`: sign-in, Gmail API calls, scan
+- `src/content.js`, `src/content.css`: the panel inside Gmail
+
+## License
+
+MIT
