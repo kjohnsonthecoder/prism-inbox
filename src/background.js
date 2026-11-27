@@ -5,7 +5,31 @@
 // chrome.storage.session, which Chrome clears when the browser closes.
 
 import { summarize, attachQueries, RECIPIENT_HEADERS } from './aliases.js';
-import { CLIENT_ID } from './config.js';
+import { CLIENT_ID as BUILT_IN_CLIENT_ID } from './config.js';
+
+const CLIENT_ID_RE = /^[\w-]+\.apps\.googleusercontent\.com$/;
+
+// The client ID lives in chrome.storage.local so updating the extension
+// files never wipes it. src/config.js is only an optional built-in default.
+async function getClientId() {
+  const { clientId } = await chrome.storage.local.get('clientId');
+  if (clientId) return clientId;
+  return CLIENT_ID_RE.test(BUILT_IN_CLIENT_ID || '') ? BUILT_IN_CLIENT_ID : null;
+}
+
+async function setClientId(value) {
+  const id = String(value || '').trim();
+  if (!CLIENT_ID_RE.test(id)) throw new Error('That doesn\'t look like a client ID. It should end in .apps.googleusercontent.com');
+  await chrome.storage.local.set({ clientId: id });
+  // A different client means old tokens are useless.
+  const all = await chrome.storage.session.get(null);
+  await chrome.storage.session.remove(Object.keys(all).filter((k) => k.startsWith('token:')));
+  return id;
+}
+
+async function setupInfo() {
+  return { clientId: await getClientId(), redirectUri: chrome.identity.getRedirectURL() };
+}
 
 const API = 'https://gmail.googleapis.com/gmail/v1/users/me';
 const SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
@@ -18,13 +42,12 @@ async function getToken(account, interactive) {
   const cached = (await chrome.storage.session.get(key))[key];
   if (cached && cached.expiresAt > Date.now() + 60_000) return cached.token;
 
-  if (!CLIENT_ID || CLIENT_ID.startsWith('YOUR_')) {
-    throw new Error('No OAuth client ID set. See README, "Set up your Google sign-in".');
-  }
+  const clientId = await getClientId();
+  if (!clientId) throw new Error('NO_CLIENT_ID');
   const redirect = chrome.identity.getRedirectURL();
   const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
   url.search = new URLSearchParams({
-    client_id: CLIENT_ID,
+    client_id: clientId,
     response_type: 'token',
     redirect_uri: redirect,
     scope: SCOPE,
@@ -45,7 +68,8 @@ async function getToken(account, interactive) {
 async function token(account) {
   try {
     return await getToken(account, false);
-  } catch {
+  } catch (e) {
+    if (e.message === 'NO_CLIENT_ID') throw e;
     return getToken(account, true);
   }
 }
@@ -203,6 +227,8 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
       const key = `scan:${msg.account.toLowerCase()}`;
       return (await chrome.storage.session.get(key))[key] || null;
     }
+    if (msg.type === 'setup') return setupInfo();
+    if (msg.type === 'setClientId') return setClientId(msg.clientId);
     if (msg.type === 'scan') return scan(msg.account, msg.depth || 1000);
     if (msg.type === 'list') return listThreads(msg.account, msg.query, msg.scope, msg.pageToken);
     throw new Error(`Unknown message ${msg.type}`);

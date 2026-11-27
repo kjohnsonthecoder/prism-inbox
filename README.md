@@ -48,8 +48,10 @@ through someone else's Google Cloud project.
 3. **Credentials → Create credentials → OAuth client ID → Web application.**
    Under **Authorized redirect URIs**, add
    `https://<your-extension-id>.chromiumapp.org/`.
-4. Put the client ID in `src/config.js`, then click the reload icon on the
-   extension in `chrome://extensions`.
+4. Open Gmail. In the **Aliases** section (or the extension's **Options**
+   page), paste the client ID and click **Save and scan**. It's stored in
+   your browser, so updating the extension files later won't erase it. The
+   same place shows the redirect URI to copy.
 
 > **Microsoft Edge** works too. Load it from `edge://extensions`. Under
 > **Details → Site access**, make sure access to `mail.google.com` and
