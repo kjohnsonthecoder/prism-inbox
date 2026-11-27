@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Prism Inbox",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Split your Gmail inbox by the alias or domain each email was sent to.",
   "permissions": ["identity", "storage"],
   "action": { "default_title": "Prism Inbox" },

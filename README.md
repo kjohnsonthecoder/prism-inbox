@@ -15,9 +15,12 @@ mail.
   recent mail through the Gmail API. An address counts as yours when it's your
   primary address, one of your send-as aliases, a plus-variant of either, on a
   domain you own, or one the receiving server stamped as `Delivered-To`.
-- **Stays inside Gmail.** Clicking an alias runs a normal Gmail search
-  (`{deliveredto:"x" to:"x" cc:"x"}`). Reading, replying and archiving work as
-  usual.
+- **Each alias is its own inbox.** Your aliases appear in Gmail's left menu,
+  under Inbox. Clicking one shows that address's conversations in place of
+  Gmail's message list, with Inbox and All mail tabs. No search query shows up
+  in the search bar. Opening a conversation uses Gmail's normal thread view,
+  and Gmail's back arrow brings you back to the alias. Clicking any Gmail
+  folder leaves the alias view.
 - **Keeps nothing.** It asks for read-only access (`gmail.readonly`). The
   sign-in token and the last scan live in `chrome.storage.session`, which
   Chrome clears when the browser closes. There's no server and no analytics.
@@ -58,11 +61,13 @@ through someone else's Google Cloud project.
 
 ## Use
 
-Open Gmail and click **◆ Prism** in the bottom-left corner (or the extension's
-toolbar icon), then **Scan**.
-The first scan asks you to sign in with the account in that tab. It reads up to
-1,000 recent messages, which takes a few seconds. Domains with several
-addresses expand to show each one. **All inbox** takes you back.
+Open Gmail. Under **Inbox** in the left menu there's an **Aliases** section.
+Click its ⟳ button to scan. The first scan asks you to sign in with the account
+in that tab. It reads up to 1,000 recent messages, which takes a few seconds.
+Domains with several addresses expand to show each one.
+
+If Gmail's menu can't be found, a **◆ Prism** button appears in the
+bottom-left corner instead. The extension's toolbar icon always opens it.
 
 It works with several Gmail accounts open in different tabs. Each tab scans
 its own account. If Gmail doesn't show the address in the tab title (common

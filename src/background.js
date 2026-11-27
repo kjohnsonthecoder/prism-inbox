@@ -143,6 +143,46 @@ async function scan(account, depth) {
   return result;
 }
 
+// ---------- inbox view ----------
+
+function header(msg, name) {
+  return msg.payload?.headers?.find((h) => h.name.toLowerCase() === name.toLowerCase())?.value || '';
+}
+
+function senderName(from) {
+  const m = from.match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>/);
+  if (m) return m[1].trim() || m[2];
+  return from.trim();
+}
+
+/** One page of threads for an alias view, shaped for the list UI. */
+async function listThreads(account, query, scope, pageToken) {
+  const where = scope === 'all' ? '-in:spam -in:trash' : 'in:inbox';
+  const page = await gmail(account, '/threads', {
+    q: `${where} ${query}`, maxResults: 25, ...(pageToken ? { pageToken } : {}),
+  });
+  const threads = await pool(page.threads || [], CONCURRENCY, async ({ id }) => {
+    const t = await gmail(account, `/threads/${id}`, {
+      format: 'metadata', metadataHeaders: ['From', 'Subject', 'Date'],
+    });
+    const msgs = t.messages || [];
+    const first = msgs[0] || {};
+    const last = msgs[msgs.length - 1] || {};
+    const senders = [...new Set(msgs.map((m) => senderName(header(m, 'From'))))];
+    return {
+      id,
+      subject: header(first, 'Subject') || '(no subject)',
+      senders,
+      count: msgs.length,
+      snippet: last.snippet || '',
+      date: Number(last.internalDate) || Date.parse(header(last, 'Date')) || 0,
+      unread: msgs.some((m) => m.labelIds?.includes('UNREAD')),
+      starred: msgs.some((m) => m.labelIds?.includes('STARRED')),
+    };
+  });
+  return { threads, nextPageToken: page.nextPageToken || null };
+}
+
 // Toolbar icon: open the panel on a Gmail tab, or open Gmail.
 chrome.action.onClicked.addListener(async (tab) => {
   if (tab.url?.startsWith('https://mail.google.com/')) {
@@ -164,6 +204,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
       return (await chrome.storage.session.get(key))[key] || null;
     }
     if (msg.type === 'scan') return scan(msg.account, msg.depth || 1000);
+    if (msg.type === 'list') return listThreads(msg.account, msg.query, msg.scope, msg.pageToken);
     throw new Error(`Unknown message ${msg.type}`);
   })().then(
     (data) => reply({ ok: true, data }),
