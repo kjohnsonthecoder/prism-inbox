@@ -471,6 +471,25 @@
     }
   });
 
+  // Keep counts, new aliases and an open alias view current without a page
+  // refresh. Each check costs Gmail 2 quota units when nothing has changed.
+  let syncing = false;
+  async function autoSync() {
+    if (syncing || !scan.data || scan.status === 'loading' || document.visibilityState !== 'visible') return;
+    syncing = true;
+    try {
+      const res = await send({ type: 'sync', account: currentAccount() });
+      if (res?.changed && res.data) {
+        scan = { ...scan, data: res.data };
+        renderAll();
+        if (view && !view.hidden && !view.loading) loadThreads(false, true);
+      }
+    } catch { /* quiet: next tick retries */ }
+    syncing = false;
+  }
+  setInterval(autoSync, 45_000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') autoSync(); });
+
   async function loadSetup() {
     try { setup = await send({ type: 'setup' }); renderAll(); } catch { /* ignore */ }
   }

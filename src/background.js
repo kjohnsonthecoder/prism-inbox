@@ -43,7 +43,7 @@ const CONCURRENCY = 4;
 const UNIT_BUDGET = 4500;
 const COST = [
   [/^\/threads\/[^/]+$/, 40], [/^\/threads$/, 10],
-  [/^\/messages\/[^/]+$/, 20], [/^\/messages$/, 10],
+  [/^\/messages\/[^/]+$/, 20], [/^\/messages$/, 10], [/^\/history$/, 2],
 ];
 let ledger = null; // { spent: [[ts, units]], blockedUntil }
 
@@ -174,6 +174,44 @@ function headerMap(message) {
 
 // ---------- scan ----------
 
+async function countUnread(account, rows) {
+  // Unread conversations in the inbox, counted the way Gmail's own inbox
+  // badge counts them (threads, not messages).
+  await pool(rows, CONCURRENCY, async (row) => {
+    let n = 0;
+    let pageToken;
+    do {
+      const r = await gmail(account, '/threads', {
+        q: `in:inbox is:unread ${row.query}`, maxResults: 500, ...(pageToken ? { pageToken } : {}),
+      });
+      n += (r.threads || []).length;
+      pageToken = r.nextPageToken;
+    } while (pageToken && n < 5000);
+    row.unread = n;
+  });
+}
+
+const MAX_HEADERS = 400;
+
+/** Rebuild alias groups and unread counts from saved headers, then store. */
+async function rebuild(account, st) {
+  const groups = summarize(st.headers, st.sendAs, st.primary);
+  attachQueries(groups, st.primary);
+  await countUnread(account, groups.flatMap((g) => [g, ...g.aliases]));
+  listCache.clear();
+  const result = { account: st.primary, scanned: st.headers.length, groups, at: Date.now() };
+  await chrome.storage.session.set({
+    [`scan:${st.primary}`]: result, [`state:${st.primary}`]: st, lastPrimary: st.primary,
+  });
+  return result;
+}
+
+async function fetchHeaders(account, ids) {
+  return pool(ids, CONCURRENCY, async (id) => headerMap(
+    await gmail(account, `/messages/${id}`, { format: 'metadata', metadataHeaders: RECIPIENT_HEADERS }),
+  ));
+}
+
 async function scan(account, depth) {
   const profile = await gmail(account, '/profile');
   const primary = profile.emailAddress.toLowerCase();
@@ -198,34 +236,58 @@ async function scan(account, depth) {
     pageToken = page.nextPageToken;
   } while (pageToken && ids.length < depth);
 
-  const messages = await pool(ids, CONCURRENCY, async (id) => headerMap(
-    await gmail(account, `/messages/${id}`, { format: 'metadata', metadataHeaders: RECIPIENT_HEADERS }),
-  ));
+  const headers = await fetchHeaders(account, ids);
+  return rebuild(account, { primary, sendAs, headers, historyId: profile.historyId });
+}
 
-  const groups = summarize(messages, sendAs, primary);
-  attachQueries(groups, primary);
+/**
+ * Cheap background refresh. history.list costs 2 units, so an idle mailbox
+ * costs almost nothing to watch. Only when something changed do we read the
+ * new messages' headers (to spot new aliases) and recount unread.
+ */
+async function sync(account) {
+  const primary = (account || (await chrome.storage.session.get('lastPrimary')).lastPrimary || '').toLowerCase();
+  if (!primary) return { changed: false };
+  const st = (await chrome.storage.session.get(`state:${primary}`))[`state:${primary}`];
+  if (!st?.historyId) return { changed: false };
 
-  // Unread conversations in the inbox, counted the way Gmail's own inbox
-  // badge counts them (threads, not messages). resultSizeEstimate is too
-  // rough, so page through the ids and count them.
-  const rows = groups.flatMap((g) => [g, ...g.aliases]);
-  await pool(rows, CONCURRENCY, async (row) => {
-    let n = 0;
-    let pageToken;
+  const added = new Set();
+  let changed = false;
+  let latest = st.historyId;
+  let pageToken;
+  try {
     do {
-      const r = await gmail(account, '/threads', {
-        q: `in:inbox is:unread ${row.query}`, maxResults: 500, ...(pageToken ? { pageToken } : {}),
+      const h = await gmail(account, '/history', {
+        startHistoryId: st.historyId,
+        historyTypes: ['messageAdded', 'messageDeleted', 'labelAdded', 'labelRemoved'],
+        maxResults: 500, ...(pageToken ? { pageToken } : {}),
       });
-      n += (r.threads || []).length;
-      pageToken = r.nextPageToken;
-    } while (pageToken && n < 5000);
-    row.unread = n;
-  });
+      latest = h.historyId || latest;
+      for (const rec of h.history || []) {
+        changed = true;
+        for (const { message } of rec.messagesAdded || []) {
+          const labels = message.labelIds || [];
+          if (!labels.includes('SENT') && !labels.includes('DRAFT')) added.add(message.id);
+        }
+      }
+      pageToken = h.nextPageToken;
+    } while (pageToken);
+  } catch (e) {
+    // historyId too old (404): start over with a fresh scan.
+    if (/Gmail API 404/.test(e.message)) return { changed: true, data: await scan(account, 200) };
+    throw e;
+  }
 
-  listCache.clear();
-  const result = { account: primary, scanned: ids.length, groups, at: Date.now() };
-  await chrome.storage.session.set({ [`scan:${primary}`]: result });
-  return result;
+  st.historyId = latest;
+  if (!changed) {
+    await chrome.storage.session.set({ [`state:${primary}`]: st });
+    return { changed: false };
+  }
+  if (added.size) {
+    const fresh = await fetchHeaders(account, [...added].slice(0, 50));
+    st.headers = [...fresh, ...st.headers].slice(0, MAX_HEADERS);
+  }
+  return { changed: true, data: await rebuild(account, st) };
 }
 
 // ---------- inbox view ----------
@@ -308,6 +370,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     if (msg.type === 'setup') return setupInfo();
     if (msg.type === 'setClientId') return setClientId(msg.clientId);
     if (msg.type === 'scan') return scan(msg.account, msg.depth || 200);
+    if (msg.type === 'sync') return sync(msg.account);
     if (msg.type === 'list') return listThreadsCached(msg.account, msg.query, msg.scope, msg.pageToken, msg.force);
     throw new Error(`Unknown message ${msg.type}`);
   })().then(
