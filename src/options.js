@@ -14,10 +14,15 @@ send({ type: 'setup' }).then(({ clientId, redirectUri }) => {
   $('uri').textContent = redirectUri;
 });
 
+$('copy').onclick = () => {
+  navigator.clipboard?.writeText($('uri').textContent);
+  $('copy').textContent = 'Copied';
+};
+
 $('save').onclick = async () => {
   try {
     await send({ type: 'setClientId', clientId: $('cid').value });
-    $('status').textContent = 'Saved. Refresh Gmail and scan.';
+    $('status').textContent = 'Saved. Open or refresh Gmail and click ⟳ next to Aliases.';
   } catch (e) {
     $('status').textContent = e.message;
   }

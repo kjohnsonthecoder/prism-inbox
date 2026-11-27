@@ -151,6 +151,10 @@
     const uri = setup?.redirectUri || '';
     return el('div', { className: 'ai-setup' },
       el('div', { textContent: 'Paste your Google OAuth client ID to sign in. It is saved in this browser and kept through updates.' }),
+      el('button', {
+        type: 'button', className: 'ai-copy ai-guide', textContent: 'Don\'t have one? Step-by-step setup',
+        onclick: () => send({ type: 'openOptions' }).catch(() => {}),
+      }),
       input,
       el('button', { type: 'button', className: 'ai-btn', textContent: 'Save and scan', onclick: save }),
       msg,
@@ -246,10 +250,10 @@
     });
     section.replaceChildren(
       el('div', { className: 'ai-nav-head' }, el('span', { textContent: 'Aliases' }), scanBtn),
-      lastRefreshed ? el('div', {
+      ...(lastRefreshed ? [el('div', {
         className: 'ai-stamp', textContent: `Last refreshed ${stamp(lastRefreshed)}`,
         title: new Date(lastRefreshed).toLocaleString(),
-      }) : null,
+      })] : []),
       ...rowDefs().map((d) => buildRow(d, 'ai-nav-row')),
       ...statusNotes(),
     );

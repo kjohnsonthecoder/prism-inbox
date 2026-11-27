@@ -3,34 +3,82 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Prism Inbox settings</title>
+<title>Prism Inbox setup</title>
 <style>
-  :root { color-scheme: light dark; --fg: #1f1f1f; --muted: #5f6368; --bg: #fff; --border: #dadce0; --accent: #0b57d0; }
-  @media (prefers-color-scheme: dark) { :root { --fg: #e3e3e3; --muted: #a8abaf; --bg: #1f1f1f; --border: #3c4043; --accent: #a8c7fa; } }
-  body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.5 "Google Sans", Roboto, Arial, sans-serif; }
-  main { max-width: 560px; margin: 0 auto; padding: 32px 16px; }
-  h1 { font-size: 22px; font-weight: 500; margin: 0 0 4px; }
-  p { color: var(--muted); margin: 0 0 20px; }
+  :root { color-scheme: light dark; --fg: #1f1f1f; --muted: #5f6368; --bg: #fff; --border: #dadce0; --accent: #0b57d0; --soft: #f1f4f9; }
+  @media (prefers-color-scheme: dark) { :root { --fg: #e3e3e3; --muted: #a8abaf; --bg: #1f1f1f; --border: #3c4043; --accent: #a8c7fa; --soft: #2a2b2e; } }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.55 "Google Sans", Roboto, Arial, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 22px; font-weight: 500; margin: 0 0 4px; display: flex; align-items: center; gap: 10px; }
+  h1 img { width: 32px; height: 32px; }
+  h2 { font-size: 16px; font-weight: 500; margin: 0 0 8px; }
+  p, li { color: var(--muted); }
+  p { margin: 0 0 16px; }
+  strong, b { color: var(--fg); font-weight: 500; }
   label { display: block; font-weight: 500; margin-bottom: 6px; }
   input { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: var(--fg); font: 13px Roboto, Arial, sans-serif; }
-  .row { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+  .row { display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
   button { border: 0; border-radius: 18px; padding: 8px 18px; background: var(--accent); color: #fff; font: 500 14px "Google Sans", Roboto, Arial, sans-serif; cursor: pointer; }
-  @media (prefers-color-scheme: dark) { button { color: #062e6f; } }
+  button.ghost { background: transparent; color: var(--accent); padding: 4px 8px; }
+  @media (prefers-color-scheme: dark) { button:not(.ghost) { color: #062e6f; } }
   #status { color: var(--muted); }
-  code { word-break: break-all; }
+  code { word-break: break-all; background: var(--soft); padding: 1px 5px; border-radius: 4px; font-size: 13px; }
   section { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--border); }
+  ol { padding-left: 20px; margin: 0; } li { margin-bottom: 10px; }
+  a { color: var(--accent); }
+  .uri { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: var(--soft); border-radius: 8px; padding: 8px 10px; }
+  .uri code { background: none; padding: 0; }
+  .why { font-size: 13px; }
 </style>
 </head>
 <body>
 <main>
-  <h1>Prism Inbox</h1>
-  <p>Your client ID is saved in this browser, so updating the extension files won't erase it.</p>
+  <h1><img src="../icons/icon48.png" alt="">Prism Inbox</h1>
+  <p>Prism needs a Google sign-in that belongs to you: an OAuth client ID from your own
+    Google Cloud project. It takes about five minutes, once. After that, open Gmail and your
+    aliases show up under Inbox.</p>
+
   <label for="cid">Google OAuth client ID</label>
   <input id="cid" type="text" spellcheck="false" autocomplete="off" placeholder="1234-abc.apps.googleusercontent.com">
   <div class="row"><button id="save" type="button">Save</button><span id="status"></span></div>
+
   <section>
-    <label>Redirect URI to add to that client</label>
-    <code id="uri"></code>
+    <h2>Your redirect URI</h2>
+    <p>You'll paste this into Google Cloud in step 4. It's different in Chrome and Edge, so copy it from the browser you'll use.</p>
+    <div class="uri"><code id="uri"></code><button class="ghost" id="copy" type="button">Copy</button></div>
+  </section>
+
+  <section>
+    <h2>Get a client ID</h2>
+    <ol>
+      <li>Open the <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">Google Cloud console</a>
+        and create a project (any name, such as "Prism Inbox").</li>
+      <li>Turn on the Gmail API: open
+        <a href="https://console.cloud.google.com/apis/library/gmail.googleapis.com" target="_blank" rel="noopener">Gmail API</a>
+        and click <b>Enable</b>.</li>
+      <li>Set up the consent screen at
+        <a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noopener">Google Auth Platform</a>
+        and click <b>Get started</b>.
+        <ul>
+          <li><b>Google Workspace account:</b> choose <b>Internal</b>. Your domain can use it right away.</li>
+          <li><b>Personal Gmail:</b> choose <b>External</b>. Then under <b>Audience</b>, leave it in
+            <b>Testing</b> and add your own address as a <b>test user</b>.</li>
+        </ul>
+        Under <b>Data access</b>, add the scope <code>https://www.googleapis.com/auth/gmail.readonly</code>.</li>
+      <li>Under <a href="https://console.cloud.google.com/auth/clients" target="_blank" rel="noopener">Clients</a>, click
+        <b>Create client</b>, pick <b>Web application</b>, and under <b>Authorized redirect URIs</b> add the redirect URI above.</li>
+      <li>Copy the <b>Client ID</b> (it ends in <code>.apps.googleusercontent.com</code>), paste it at the top of this page, and click <b>Save</b>.</li>
+      <li>Open or refresh Gmail. Click <b>⟳</b> next to <b>Aliases</b> and sign in.</li>
+    </ol>
+    <p class="why">On a personal account Google will warn that the app isn't verified. That's expected: the app is your own
+      project, and you're the only one using it. Click <b>Continue</b>.</p>
+  </section>
+
+  <section>
+    <h2>Why your own client?</h2>
+    <p class="why">So your mail never passes through anyone else's Google Cloud project. Prism has no server.
+      It reads message headers straight from Google into your browser, keeps them only until you close the
+      browser, and never sends them anywhere else.</p>
   </section>
 </main>
 <script src="options.js"></script>
