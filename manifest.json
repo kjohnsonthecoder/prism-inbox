@@ -3,6 +3,7 @@
   "name": "Prism Inbox",
   "version": "0.4.0",
   "description": "Split your Gmail inbox by the alias or domain each email was sent to.",
+  "homepage_url": "https://github.com/kjohnsonthecoder/prism-inbox",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",

@@ -2,6 +2,8 @@
 
 _Last updated: November 27, 2026_
 
+Source code: <https://github.com/kjohnsonthecoder/prism-inbox>
+
 Prism Inbox is a browser extension that splits your Gmail inbox by the address
 each email was sent to. This policy explains what it reads, where that data
 goes, and what it keeps.
@@ -63,5 +65,5 @@ OAuth client.
 ## Changes and contact
 
 If this policy changes, the new version will be posted at this address with
-a new date. Questions: use the developer contact email on the extension's
-store page.
+a new date. Questions: open an issue at <https://github.com/kjohnsonthecoder/prism-inbox/issues>, or use the developer
+contact email on the extension's store page.

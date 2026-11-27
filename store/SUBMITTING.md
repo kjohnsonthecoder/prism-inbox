@@ -1,7 +1,7 @@
 # Publishing Prism Inbox: step by step
 
 Everything you upload lives in this `store/` folder plus one zip. Do the steps
-in order. Total hands-on time is about 45 minutes, then you wait for review.
+in order. Total hands-on time is about 40 minutes, then you wait for review.
 
 **What you'll need open:** this file, the zip from step 0, and the
 `store/assets/` folder.
@@ -17,16 +17,12 @@ npm run package
 This makes `dist/prism-inbox-<version>.zip`. That one file is what both
 stores take. Don't upload the repo folder or a zip of it.
 
-## 1. Post the privacy policy somewhere public (5 min, once)
+## 1. Links you'll paste (no setup needed)
 
-Both stores need a public link to a privacy policy. The repo is private, so:
+The repo is public, so both stores can link straight to it:
 
-1. Go to **https://gist.github.com/**
-2. Filename: `privacy-policy.md`. Paste in all of `store/privacy-policy.md`.
-3. Click the arrow on the green button, choose **Create public gist**.
-4. Copy the page's URL. That's your **privacy policy URL** for both stores.
-
-(When the repo goes public you can switch both stores to the file's GitHub link.)
+- **Privacy policy URL:** https://github.com/kjohnsonthecoder/prism-inbox/blob/main/store/privacy-policy.md
+- **Website / support URL:** https://github.com/kjohnsonthecoder/prism-inbox
 
 ---
 
@@ -60,7 +56,7 @@ Both stores need a public link to a privacy policy. The repo is private, so:
 - Copy every answer from `store/privacy-practices.md` (single purpose, one
   justification per permission, remote code = No, the data boxes, the three
   certifications).
-- Privacy policy URL: the gist link from step 1.
+- Privacy policy URL: the privacy policy link from step 1.
 
 **Distribution**
 - Visibility: **Public** (or **Unlisted** if you only want people with the link).
@@ -96,8 +92,8 @@ can take a couple of weeks for extensions that read email. You'll get an email.
 
 **Properties**
 - Category: Productivity
-- Privacy policy: **Yes**, and paste the gist link from step 1.
-- Website / support: leave blank, or use the gist link.
+- Privacy policy: **Yes**, and paste the privacy policy link from step 1.
+- Website and Support contact: the repo link from step 1.
 - Mature content: No.
 
 **Store listings → English**
