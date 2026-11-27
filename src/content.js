@@ -9,6 +9,7 @@
   // loading, error, hidden, returnHash }
   let view = null;
   let lastNavClick = 0;
+  let setup = null; // { clientId, redirectUri }
 
   // ---------- helpers ----------
 
@@ -128,11 +129,42 @@
     return r;
   }
 
+  function setupForm() {
+    const input = el('input', {
+      className: 'ai-input', type: 'text', placeholder: '1234-abc.apps.googleusercontent.com',
+      spellcheck: false, autocomplete: 'off',
+    });
+    const msg = el('div', { className: 'ai-error' });
+    const save = async () => {
+      try {
+        setup = { ...setup, clientId: await send({ type: 'setClientId', clientId: input.value }) };
+        runScan();
+      } catch (e) { msg.textContent = e.message; }
+    };
+    input.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') save(); };
+    const uri = setup?.redirectUri || '';
+    return el('div', { className: 'ai-setup' },
+      el('div', { textContent: 'Paste your Google OAuth client ID to sign in. It is saved in this browser and kept through updates.' }),
+      input,
+      el('button', { type: 'button', className: 'ai-btn', textContent: 'Save and scan', onclick: save }),
+      msg,
+      uri && el('div', { className: 'ai-setup-uri' },
+        el('span', { textContent: 'Redirect URI for your client: ' }),
+        el('code', { textContent: uri }),
+        el('button', {
+          type: 'button', className: 'ai-copy', textContent: 'Copy',
+          onclick: (e) => { navigator.clipboard?.writeText(uri); e.target.textContent = 'Copied'; },
+        })),
+    );
+  }
+
   function statusNotes() {
     const notes = [];
     if (scan.status === 'loading') notes.push(el('div', { className: 'ai-note', textContent: 'Finding your aliases…' }));
-    if (scan.error) notes.push(el('div', { className: 'ai-note ai-error', textContent: scan.error }));
-    if (scan.status === 'idle' && !scan.data && !scan.error) {
+    if (scan.error === 'NO_CLIENT_ID') notes.push(setupForm());
+    else if (scan.error) notes.push(el('div', { className: 'ai-note ai-error', textContent: scan.error }));
+    if (setup && !setup.clientId && !scan.error && scan.status === 'idle') notes.push(setupForm());
+    else if (scan.status === 'idle' && !scan.data && !scan.error) {
       notes.push(el('div', { className: 'ai-note', textContent: 'Scan to find the addresses your mail is sent to.' }));
     }
     return notes;
@@ -140,23 +172,48 @@
 
   // ---------- left menu section ----------
 
+  // Gmail has several navigation regions (the app rail's "Mail" button also
+  // links to #inbox), so pick the Inbox link that sits closest to the Sent
+  // (or Starred/Drafts) link: those two share the folder list as a parent.
+  function visibleLinks(name) {
+    return [...document.querySelectorAll(`a[href$="#${name}"]`)].filter((a) => a.offsetParent !== null);
+  }
+
+  function depth(node) {
+    let d = 0;
+    while (node) { d++; node = node.parentElement; }
+    return d;
+  }
+
+  function commonAncestor(a, b) {
+    let node = a;
+    while (node && !node.contains(b)) node = node.parentElement;
+    return node;
+  }
+
+  function folderPair() {
+    const others = ['sent', 'starred', 'drafts', 'snoozed'].flatMap(visibleLinks);
+    let best = null;
+    for (const inbox of visibleLinks('inbox')) {
+      for (const other of others) {
+        const anc = commonAncestor(inbox, other);
+        const d = anc ? depth(anc) : 0;
+        if (!best || d > best.d) best = { inbox, other, d };
+      }
+    }
+    return best;
+  }
+
   function inboxLink() {
-    return document.querySelector('[role="navigation"] a[href$="#inbox"]');
+    return folderPair()?.inbox || null;
   }
 
   function findInboxRow() {
-    const nav = document.querySelector('[role="navigation"]');
-    const link = inboxLink();
-    if (!nav || !link) return null;
-    // Climb to the row whose parent is the folder list (several siblings that
-    // each contain a folder link).
-    let node = link;
-    while (node.parentElement && node.parentElement !== nav) {
-      const linked = [...node.parentElement.children].filter((c) => c.querySelector?.('a[href*="#"]'));
-      if (linked.length >= 3) return node;
-      node = node.parentElement;
-    }
-    return null;
+    const pair = folderPair();
+    if (!pair) return null;
+    let node = pair.inbox;
+    while (node.parentElement && !node.parentElement.contains(pair.other)) node = node.parentElement;
+    return node.parentElement && node.parentElement !== document.body ? node : null;
   }
 
   function mountNav() {
@@ -388,7 +445,12 @@
   window.addEventListener('resize', positionView);
   setInterval(() => {
     positionView();
-    mountNav();
+    const mounted = mountNav();
+    // Gmail's collapsed (icon-only) menu is too narrow for addresses.
+    const section = document.getElementById('ai-nav');
+    const narrow = !!(mounted && section && section.parentElement.offsetWidth < 160);
+    section?.classList.toggle('ai-narrow', narrow);
+    document.documentElement.classList.toggle('ai-has-nav', !!mounted && !narrow);
   }, 700);
   setInterval(applyTheme, 3000);
 
@@ -400,7 +462,12 @@
     }
   });
 
+  async function loadSetup() {
+    try { setup = await send({ type: 'setup' }); renderAll(); } catch { /* ignore */ }
+  }
+
   function start() {
+    loadSetup();
     applyTheme();
     mountPanel();
     mountNav();
