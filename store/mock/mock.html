@@ -10,11 +10,15 @@
 <style>
   body { margin: 0; font: 14px Roboto, Arial, sans-serif; background: #f6f8fc; color: #1f1f1f; }
   .dark body, body.dark { background: #1b1b1f; color: #e3e3e3; }
-  header { height: 64px; display: flex; align-items: center; gap: 16px; padding: 0 20px; }
-  .logo { display: flex; align-items: center; gap: 10px; font-size: 22px; color: #444746; width: 220px; }
-  .logo i { width: 32px; height: 24px; border-radius: 6px; background: linear-gradient(135deg,#7b8cff,#4f5bd5); display: inline-block; }
-  .search { flex: 1; max-width: 720px; height: 46px; border-radius: 24px; background: #eaf1fb; display: flex; align-items: center; padding: 0 20px; color: #5f6368; }
-  .avatar { margin-left: auto; width: 32px; height: 32px; border-radius: 50%; background: #e37400; color: #fff; display: grid; place-items: center; font-weight: 500; }
+  header { height: 64px; display: flex; align-items: center; gap: 16px; padding: 0 8px 0 8px; }
+  .ib { width: 48px; height: 48px; display: grid; place-items: center; color: #444746; border-radius: 50%; flex: none; }
+  .ib.sm { width: 40px; height: 40px; } .ib.sm svg { width: 20px; height: 20px; }
+  .logo { display: flex; align-items: center; gap: 8px; font-size: 22px; color: #444746; width: 230px; flex: none; }
+  .logo i { width: 32px; height: 24px; border-radius: 6px; background: linear-gradient(135deg,#7b8cff,#4f5bd5); display: inline-block; margin-left: 4px; }
+  .search { flex: 1; max-width: 720px; height: 48px; border-radius: 24px; background: #e9eef6; display: flex; align-items: center; padding: 0 4px; color: #444746; }
+  .search .ph { flex: 1; font-size: 16px; color: #444746; padding-left: 4px; }
+  .tr { margin-left: auto; display: flex; align-items: center; gap: 0; padding-right: 16px; }
+  .avatar { margin-left: 8px; width: 32px; height: 32px; box-shadow: 0 0 0 3px #f6f8fc, 0 0 0 5px #c4c7c5; font-size: 15px; border-radius: 50%; background: #e37400; color: #fff; display: grid; place-items: center; font-weight: 500; }
   .wrap { display: flex; height: calc(100vh - 64px); }
   nav { width: 256px; padding-top: 4px; }
   .compose { margin: 4px 0 16px 8px; display: inline-flex; align-items: center; gap: 12px; padding: 18px 24px; border-radius: 16px; background: #c2e7ff; font-weight: 500; }
@@ -22,10 +26,12 @@
   nav a.on { background: #d3e3fd; font-weight: 700; }
   nav a b { margin-left: auto; font-size: 12px; }
   main { flex: 1; background: #fff; border-radius: 16px; margin: 0 16px 16px 0; overflow: hidden; }
-  .toolbar { height: 48px; border-bottom: 1px solid #eee; }
+  .toolbar { height: 48px; border-bottom: 1px solid #eee; display: flex; align-items: center; padding: 0 8px 0 20px; color: #444746; }
+  .toolbar .cb { width: 14px; height: 14px; border: 2px solid #5f6368; border-radius: 2px; margin-right: 10px; }
+  .toolbar .pg { margin-left: auto; font-size: 12px; color: #5f6368; padding-right: 8px; }
   .row { display: flex; gap: 16px; height: 40px; align-items: center; padding: 0 16px; border-bottom: 1px solid #f1f3f4; }
   .row .f { width: 180px; font-weight: 700; } .row .s { flex: 1; color: #5f6368; } .row .d { font-size: 12px; font-weight: 700; }
-  body.dark header .logo, body.dark .search { color: #c4c7c5; } body.dark .search { background: #2a2a2e; }
+  body.dark .logo, body.dark .search, body.dark .search .ph, body.dark .ib, body.dark .toolbar { color: #c4c7c5; } body.dark .search { background: #2a2a2e; } body.dark .toolbar .cb { border-color: #9aa0a6; }
   body.dark main { background: #232327; } body.dark nav a.on { background: #3b4a6b; } body.dark .compose { background: #33475b; }
   body.dark .row { border-color: #2f2f33; } body.dark .row .s { color: #a8abaf; } body.dark .toolbar { border-color: #2f2f33; }
 </style>
@@ -87,7 +93,11 @@
 </script>
 </head>
 <body>
-<header><div class="logo"><i></i>Mail</div><div class="search">Search mail</div><div class="avatar">J</div></header>
+<header>
+  <div class="logo"><span class="ib"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z" fill="currentColor"/></svg></span><i></i>Mail</div>
+  <div class="search"><span class="ib"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" fill="currentColor"/></svg></span><span class="ph">Search mail</span><span class="ib"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z" fill="currentColor"/></svg></span></div>
+  <div class="tr"><span class="ib"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M11 18h2v-2h-2v2zm1-16C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14c-2.21 0-4 1.79-4 4h2c0-1.1.9-2 2-2s2 .9 2 2c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5 0-2.21-1.79-4-4-4z" fill="currentColor"/></svg></span><span class="ib"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M19.14 12.94a7.07 7.07 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.5.5 0 0 0-.61.22L2.71 8.84a.5.5 0 0 0 .12.64l2.03 1.58a7.07 7.07 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.3.61.22l2.39-.96c.49.38 1.03.7 1.62.94l.36 2.54c.05.24.25.42.5.42h3.84c.25 0 .45-.18.5-.42l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.48 0 .61-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z" fill="currentColor"/></svg></span><span class="ib"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M6 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm6 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm-6 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0-6a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm6 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm4-8a2 2 0 1 0 4 0 2 2 0 0 0-4 0zm-4 2a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm6 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4z" fill="currentColor"/></svg></span><div class="avatar">J</div></div>
+</header>
 <div class="wrap">
   <nav role="navigation">
     <div class="compose">✎ Compose</div>
@@ -101,7 +111,7 @@
     </div>
   </nav>
   <main role="main">
-    <div class="toolbar"></div>
+    <div class="toolbar"><span class="cb"></span><span class="ib sm"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z" fill="currentColor"/></svg></span><span class="ib sm"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z" fill="currentColor"/></svg></span><span class="pg">1–50 of 1,204</span><span class="ib sm"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z" fill="currentColor"/></svg></span><span class="ib sm"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z" fill="currentColor"/></svg></span></div>
     <div class="row"><span class="f">Storefront</span><span class="s">New order #10482 - Two items, paid by card.</span><span class="d">10:42 AM</span></div>
     <div class="row"><span class="f">Sam Rivera</span><span class="s">Question about sizing - Hi, does the medium run large?</span><span class="d">10:30 AM</span></div>
     <div class="row"><span class="f">Acme Labs CI</span><span class="s">Build passed on main</span><span class="d">9:58 AM</span></div>
