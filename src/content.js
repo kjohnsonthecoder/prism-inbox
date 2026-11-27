@@ -298,7 +298,7 @@
     });
   }
 
-  async function loadThreads(append) {
+  async function loadThreads(append, force) {
     if (!view) return;
     const v = view;
     v.loading = true; v.error = null;
@@ -306,7 +306,7 @@
     try {
       const res = await send({
         type: 'list', account: currentAccount(), query: v.query, scope: v.scope,
-        pageToken: append ? v.next : undefined,
+        pageToken: append ? v.next : undefined, force: !!force,
       });
       if (view !== v) return;
       v.threads = append ? [...v.threads, ...res.threads] : res.threads;
@@ -317,7 +317,15 @@
     if (view === v) { v.loading = false; renderView(); }
   }
 
+  let ignoreHash = false;
+
   function openView(def) {
+    // Older versions put a search query in the URL; move back to the inbox so
+    // the search bar stays empty while an alias is shown.
+    if (location.hash.startsWith('#search/')) {
+      ignoreHash = true;
+      location.hash = '#inbox';
+    }
     view = { key: def.key, label: def.title || def.label, query: def.query, scope: 'inbox', threads: [], next: null, hidden: false };
     renderAll();
     loadThreads(false);
@@ -380,7 +388,7 @@
         el('button', { type: 'button', className: 'ai-view-close', textContent: '←', title: 'Back to Gmail', onclick: closeView }),
         el('div', { className: 'ai-view-title', textContent: view.label }),
         el('div', { className: 'ai-tabs' }, tab('inbox', 'Inbox'), tab('all', 'All mail')),
-        el('button', { type: 'button', className: 'ai-view-refresh', textContent: '⟳', title: 'Refresh', onclick: () => loadThreads(false) }),
+        el('button', { type: 'button', className: 'ai-view-refresh', textContent: '⟳', title: 'Refresh', onclick: () => loadThreads(false, true) }),
       ),
       list,
     );
@@ -424,6 +432,7 @@
   }, true);
 
   window.addEventListener('hashchange', () => {
+    if (ignoreHash) { ignoreHash = false; return; }
     if (!view) return;
     const byMenu = Date.now() - lastNavClick < 1500;
     if (view.hidden && !byMenu) {
@@ -431,7 +440,7 @@
       if (location.hash === view.returnHash) {
         view.hidden = false; // Gmail's back arrow, "u", or browser back
         renderAll();
-        loadThreads(false); // refresh read/unread state
+        loadThreads(false, true); // refresh read/unread state
         return;
       }
     }

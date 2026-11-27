@@ -33,7 +33,38 @@ async function setupInfo() {
 
 const API = 'https://gmail.googleapis.com/gmail/v1/users/me';
 const SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
-const CONCURRENCY = 10;
+const CONCURRENCY = 4;
+
+// Gmail meters each user in "quota units" per minute (messages.get = 5,
+// threads.get = 10, ...). Some Cloud projects get a low per-user limit, so
+// spend at most UNIT_BUDGET units in any rolling minute and back off on 429/403
+// rate-limit errors.
+const UNIT_BUDGET = 3000;
+const COST = [
+  [/^\/threads\/[^/]+$/, 10], [/^\/threads$/, 10],
+  [/^\/messages\/[^/]+$/, 5], [/^\/messages$/, 5],
+];
+const spent = []; // [timestamp, units]
+
+function costOf(path) {
+  return COST.find(([re]) => re.test(path))?.[1] ?? 1;
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function reserve(units) {
+  for (;;) {
+    const now = Date.now();
+    while (spent.length && now - spent[0][0] > 60_000) spent.shift();
+    const used = spent.reduce((n, [, u]) => n + u, 0);
+    if (used + units <= UNIT_BUDGET) { spent.push([now, units]); return; }
+    await sleep(Math.max(250, 60_000 - (now - spent[0][0])));
+  }
+}
+
+function isRateLimit(status, text) {
+  return status === 429 || (status === 403 && /rateLimitExceeded|userRateLimitExceeded|Quota exceeded|RATE_LIMIT/i.test(text));
+}
 
 // ---------- auth ----------
 
@@ -79,13 +110,24 @@ async function gmail(account, path, params = {}) {
   for (const [k, v] of Object.entries(params)) {
     for (const item of [].concat(v)) url.searchParams.append(k, item);
   }
-  const res = await fetch(url, { headers: { Authorization: `Bearer ${await token(account)}` } });
-  if (res.status === 401) {
-    await chrome.storage.session.remove(`token:${account || 'default'}`);
-    throw new Error('Google sign-in expired. Click Rescan to sign in again.');
+  for (let attempt = 0; ; attempt++) {
+    await reserve(costOf(path));
+    const res = await fetch(url, { headers: { Authorization: `Bearer ${await token(account)}` } });
+    if (res.status === 401) {
+      await chrome.storage.session.remove(`token:${account || 'default'}`);
+      throw new Error('Google sign-in expired. Click Rescan to sign in again.');
+    }
+    if (res.ok) return res.json();
+    const text = await res.text();
+    if (isRateLimit(res.status, text) && attempt < 5) {
+      await sleep(1000 * 2 ** attempt + Math.random() * 500); // 1s, 2s, 4s, 8s, 16s
+      continue;
+    }
+    if (isRateLimit(res.status, text)) {
+      throw new Error('Gmail is rate-limiting this Google Cloud project. Wait a minute and press refresh.');
+    }
+    throw new Error(`Gmail API ${res.status}: ${text.slice(0, 200)}`);
   }
-  if (!res.ok) throw new Error(`Gmail API ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  return res.json();
 }
 
 // ---------- helpers ----------
@@ -162,6 +204,7 @@ async function scan(account, depth) {
     row.unread = n;
   });
 
+  listCache.clear();
   const result = { account: primary, scanned: ids.length, groups, at: Date.now() };
   await chrome.storage.session.set({ [`scan:${primary}`]: result });
   return result;
@@ -179,11 +222,26 @@ function senderName(from) {
   return from.trim();
 }
 
+// Short-lived in-memory cache so switching between aliases doesn't refetch.
+// Lives only as long as the service worker; never written to disk.
+const listCache = new Map();
+const LIST_TTL = 90_000;
+
+async function listThreadsCached(account, query, scope, pageToken, force) {
+  const key = JSON.stringify([account, query, scope, pageToken || '']);
+  const hit = listCache.get(key);
+  if (!force && hit && Date.now() - hit.at < LIST_TTL) return hit.data;
+  const data = await listThreads(account, query, scope, pageToken);
+  listCache.set(key, { at: Date.now(), data });
+  if (listCache.size > 100) listCache.delete(listCache.keys().next().value);
+  return data;
+}
+
 /** One page of threads for an alias view, shaped for the list UI. */
 async function listThreads(account, query, scope, pageToken) {
   const where = scope === 'all' ? '-in:spam -in:trash' : 'in:inbox';
   const page = await gmail(account, '/threads', {
-    q: `${where} ${query}`, maxResults: 25, ...(pageToken ? { pageToken } : {}),
+    q: `${where} ${query}`, maxResults: 20, ...(pageToken ? { pageToken } : {}),
   });
   const threads = await pool(page.threads || [], CONCURRENCY, async ({ id }) => {
     const t = await gmail(account, `/threads/${id}`, {
@@ -230,7 +288,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     if (msg.type === 'setup') return setupInfo();
     if (msg.type === 'setClientId') return setClientId(msg.clientId);
     if (msg.type === 'scan') return scan(msg.account, msg.depth || 1000);
-    if (msg.type === 'list') return listThreads(msg.account, msg.query, msg.scope, msg.pageToken);
+    if (msg.type === 'list') return listThreadsCached(msg.account, msg.query, msg.scope, msg.pageToken, msg.force);
     throw new Error(`Unknown message ${msg.type}`);
   })().then(
     (data) => reply({ ok: true, data }),
