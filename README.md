@@ -1,5 +1,8 @@
 # Prism Inbox
 
+[![Available in the Chrome Web Store](https://img.shields.io/badge/Chrome_Web_Store-Install-4285F4?logo=googlechrome&logoColor=white)](https://chrome.google.com/webstore/detail/ogocdpbcfkegcicnbijbgigldohallen)
+![Edge Add-ons: coming soon](https://img.shields.io/badge/Edge_Add--ons-coming_soon-lightgrey?logo=microsoftedge&logoColor=white)
+
 Prism Inbox is a Chrome extension that splits your Gmail inbox by the address each email was
 sent to. If mail reaches you through plus-addresses (`you+shop@gmail.com`),
 send-as aliases, or Google Workspace secondary domains, you get one entry per
@@ -51,9 +54,17 @@ better.
 
 ## Install
 
-From the Chrome Web Store or Edge Add-ons (once published), then follow the
-setup guide that opens. To publish a release, see
-[store/SUBMITTING.md](store/SUBMITTING.md).
+- **Chrome:** [install from the Chrome Web Store](https://chrome.google.com/webstore/detail/ogocdpbcfkegcicnbijbgigldohallen).
+- **Edge:** Edge Add-ons is coming soon. Until then, Edge can install it from
+  the Chrome Web Store link above (allow extensions from other stores when Edge
+  asks), or load it unpacked as below.
+
+The setup guide opens after you install. Your Google OAuth client needs the
+store copy's redirect URI, which the setup guide shows. For the Chrome Web
+Store copy it's `https://ogocdpbcfkegcicnbijbgigldohallen.chromiumapp.org/`.
+The steps are in [Set up your Google sign-in](#set-up-your-google-sign-in).
+
+To publish a release, see [store/SUBMITTING.md](store/SUBMITTING.md).
 
 ## Install (unpacked)
 
