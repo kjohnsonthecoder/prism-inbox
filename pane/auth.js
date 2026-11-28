@@ -13,7 +13,16 @@
 // app window closes.
 
 export const GOOGLE_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
-export const MS_SCOPE = 'openid offline_access https://graph.microsoft.com/User.Read https://graph.microsoft.com/Mail.Read';
+export const GOOGLE_CAL_SCOPE = 'https://www.googleapis.com/auth/calendar.readonly';
+const GOOGLE_SCOPES = `${GOOGLE_SCOPE} ${GOOGLE_CAL_SCOPE}`;
+export const MS_SCOPE = 'openid offline_access https://graph.microsoft.com/User.Read https://graph.microsoft.com/Mail.Read https://graph.microsoft.com/Calendars.Read';
+
+/** Did this sign-in include calendar access? (People can untick it.) */
+export function hasCalendar(token) {
+  if (!token) return false;
+  if (!token.scopes) return true; // unknown: try, and let the API say no
+  return /calendar\.readonly|Calendars\.Read/i.test(token.scopes);
+}
 const MS_AUTHORITY = 'https://login.microsoftonline.com/common/oauth2/v2.0';
 
 /** The URL this page is served from, which is also the OAuth redirect URI. */
@@ -53,7 +62,7 @@ export function startGoogle(clientId, { loginHint } = {}) {
     client_id: clientId,
     redirect_uri: redirectUri(),
     response_type: 'token',
-    scope: GOOGLE_SCOPE,
+    scope: GOOGLE_SCOPES,
     include_granted_scopes: 'true',
     state,
     ...(loginHint ? { login_hint: loginHint } : { prompt: 'select_account' }),
@@ -95,6 +104,7 @@ async function msToken(clientId, body) {
     access: json.access_token,
     refresh: json.refresh_token || body.refresh_token || null,
     expiresAt: Date.now() + Number(json.expires_in || 3600) * 1000,
+    scopes: json.scope || '',
   };
 }
 
@@ -130,7 +140,11 @@ export async function handleRedirect(config) {
     return {
       provider: 'gmail',
       loginHint: pending.loginHint,
-      token: { access: params.get('access_token'), expiresAt: Date.now() + Number(params.get('expires_in') || 3600) * 1000 },
+      token: {
+        access: params.get('access_token'),
+        expiresAt: Date.now() + Number(params.get('expires_in') || 3600) * 1000,
+        scopes: granted,
+      },
     };
   }
 

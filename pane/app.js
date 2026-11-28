@@ -6,13 +6,20 @@
 import * as auth from './auth.js';
 import * as gmail from './providers/gmail.js';
 import * as outlook from './providers/outlook.js';
-import { AuthError } from './providers/http.js';
+import * as gcal from './providers/gcal.js';
+import * as mscal from './providers/mscal.js';
+import { AuthError, ScopeError } from './providers/http.js';
+import {
+  startOfDay, addDays, buildAgenda, markClashes, cleanEvents, timeLabel, dayLabel,
+} from './calendar.js';
 import {
   assignAliases, buildTree, filterMessages, shortDate, emailDocument, hasRemoteImages,
 } from './model.js';
 import { domainOf } from '../src/aliases.js';
 
 const PROVIDERS = { gmail, outlook };
+const CALENDARS = { gmail: gcal, outlook: mscal };
+const CAL_REFRESH_MS = 5 * 60_000;
 const PROVIDER_NAME = { gmail: 'Gmail', outlook: 'Outlook' };
 const COLORS = ['#ff6b6b', '#5aa9ff', '#4cd4a0', '#ffd166', '#b48cff', '#ff9f43'];
 const REFRESH_MS = 90_000;
@@ -51,7 +58,17 @@ const state = {
   search: '',
   unreadOnly: false,
   openKey: null,
-  view: 'inbox',
+  view: 'inbox', // 'inbox' | 'calendar' | 'settings'
+  lastView: 'inbox',
+  cal: {
+    from: startOfDay(Date.now()),
+    days: 7,
+    data: new Map(), // account id -> { events: [], status, error }
+    hidden: new Set(),
+    openKey: null,
+    loadedAt: 0,
+    loading: false,
+  },
   notices: [],
   refreshing: false,
   lastRefresh: 0,
@@ -99,7 +116,7 @@ function notify(text, { error = false, actions = [] } = {}) {
 function renderBanner() {
   const reconnect = state.config.accounts.filter((a) => dataOf(a.id).status === 'reconnect');
   const rows = [];
-  if (reconnect.length && state.view === 'inbox') {
+  if (reconnect.length && state.view !== 'settings') {
     rows.push(h('div', { class: 'notice' },
       h('span', {}, reconnect.length === 1
         ? `${PROVIDER_NAME[reconnect[0].provider]} (${reconnect[0].email}) needs a quick sign-in to keep loading mail.`
@@ -216,6 +233,7 @@ async function refreshAll() {
       render();
     }));
     state.lastRefresh = Date.now();
+    if (state.view === 'calendar' || Date.now() - state.cal.loadedAt > CAL_REFRESH_MS) await loadCalendars();
   } finally {
     state.refreshing = false;
     $('refresh').classList.remove('spin');
@@ -230,9 +248,14 @@ function render() {
   if (!hasAccounts && state.view === 'inbox') state.view = 'settings';
   document.body.classList.toggle('no-accounts', !hasAccounts);
   $('inbox').hidden = state.view !== 'inbox';
+  $('calendar').hidden = state.view !== 'calendar';
   $('setup').hidden = state.view !== 'settings';
+  document.body.dataset.view = state.view;
+  for (const b of document.querySelectorAll('[data-tab]')) b.classList.toggle('on', b.dataset.tab === state.view);
   renderBanner();
   if (state.view === 'settings') { renderSettings(); return; }
+  $('stamp').textContent = state.lastRefresh ? `Updated ${shortDate(state.lastRefresh)}` : '';
+  if (state.view === 'calendar') { renderAgenda(); renderEvent(); return; }
   renderNav();
   renderList();
   renderReader();
@@ -306,11 +329,12 @@ function renderNav() {
     }
     rows.push(box);
   }
+  rows.push(upNext());
   const loaded = allMessages().length;
   rows.push(h('div', { class: 'nav-foot' }, loaded
     ? `Counts cover the newest ${state.config.perAccount || 100} inbox messages in each account.`
     : ''));
-  $('nav').replaceChildren(...rows);
+  $('nav').replaceChildren(...rows.filter(Boolean));
 }
 
 function selectionTitle() {
@@ -434,16 +458,268 @@ function renderReader() {
   $('reader').replaceChildren(h('div', { class: 'reader-head' }, h('h2', {}, m.subject), meta, actions), frameBox);
 }
 
+// ---------- calendar ----------
+
+function calOf(id) {
+  if (!state.cal.data.has(id)) state.cal.data.set(id, { events: [], status: 'idle', error: null });
+  return state.cal.data.get(id);
+}
+
+async function loadCalendarFor(acc, from, to) {
+  const c = calOf(acc.id);
+  const token = await accessToken(acc);
+  if (!token) { c.status = 'reconnect'; dataOf(acc.id).status = 'reconnect'; return; }
+  if (!auth.hasCalendar(auth.loadToken(acc.id))) { c.status = 'noscope'; return; }
+  c.status = c.events.length ? 'refreshing' : 'loading';
+  try {
+    c.events = await CALENDARS[acc.provider].loadEvents(acc, token, from, to);
+    c.status = 'ok';
+    c.error = null;
+  } catch (e) {
+    if (e instanceof AuthError) { auth.dropToken(acc.id); c.status = 'reconnect'; dataOf(acc.id).status = 'reconnect'; }
+    else if (e instanceof ScopeError) c.status = 'noscope';
+    else { c.status = 'error'; c.error = e.message; }
+  }
+}
+
+async function loadCalendars() {
+  if (state.demo || state.cal.loading) return;
+  state.cal.loading = true;
+  $('refresh').classList.add('spin');
+  // Always cover today and the next week too, for the "Up next" list in Mail.
+  const today = startOfDay(Date.now());
+  const from = Math.min(state.cal.from, today);
+  const to = Math.max(addDays(state.cal.from, state.cal.days), addDays(today, 7));
+  try {
+    await Promise.all(state.config.accounts.map(async (acc) => {
+      await loadCalendarFor(acc, from, to);
+      if (state.view === 'calendar') renderAgenda();
+    }));
+    state.cal.loadedAt = Date.now();
+    state.cal.range = [from, to];
+  } finally {
+    state.cal.loading = false;
+    if (!state.refreshing) $('refresh').classList.remove('spin');
+    render();
+  }
+}
+
+function allEvents() {
+  const evs = cleanEvents([...state.cal.data.values()].flatMap((c) => c.events));
+  return markClashes(evs);
+}
+
+function findEvent(key) {
+  for (const c of state.cal.data.values()) for (const e of c.events) if (e.key === key) return e;
+  return null;
+}
+
+function switchView(view) {
+  if (view === state.view) return;
+  state.view = view;
+  document.body.classList.remove('reading', 'nav-open');
+  render();
+  if (view === 'calendar' && !state.demo && Date.now() - state.cal.loadedAt > 60_000) loadCalendars();
+}
+
+function shiftRange(dir) {
+  const step = state.cal.days === 1 ? 1 : state.cal.days;
+  state.cal.from = dir === 0 ? startOfDay(Date.now()) : addDays(state.cal.from, dir * step);
+  const [lo, hi] = state.cal.range || [0, 0];
+  renderAgenda();
+  if (!state.demo && (state.cal.from < lo || addDays(state.cal.from, state.cal.days) > hi)) loadCalendars();
+}
+
+function setDays(days) {
+  state.cal.days = days;
+  shiftRange(null);
+}
+
+function rangeTitle() {
+  const { from, days } = state.cal;
+  const last = addDays(from, days - 1);
+  const f = (ms, opts) => new Date(ms).toLocaleDateString([], opts);
+  if (days === 1) return f(from, { weekday: 'long', month: 'long', day: 'numeric' });
+  const sameMonth = new Date(from).getMonth() === new Date(last).getMonth();
+  return `${f(from, { month: 'short', day: 'numeric' })} – ${f(last, sameMonth ? { day: 'numeric' } : { month: 'short', day: 'numeric' })}`;
+}
+
+function eventMatches(e) {
+  if (state.cal.hidden.has(e.account)) return false;
+  const terms = state.search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!terms.length) return true;
+  const hay = `${e.title} ${e.location} ${e.organizer} ${e.calendar} ${e.description}`.toLowerCase();
+  return terms.every((t) => hay.includes(t));
+}
+
+function eventRow(e, day, now) {
+  const acc = accountById(e.account);
+  const badges = [];
+  if (e.clashes?.length) badges.push(h('span', { class: 'badge clash', title: 'Overlaps another event' }, 'Clash'));
+  if (e.tentative) badges.push(h('span', { class: 'badge' }, 'Maybe'));
+  if (e.status === 'free') badges.push(h('span', { class: 'badge' }, 'Free'));
+  const past = !e.allDay && e.end < now;
+  return h('button', {
+    class: `event${state.cal.openKey === e.key ? ' open' : ''}${past ? ' past' : ''}${e.allDay ? ' allday' : ''}`,
+    style: { '--acct': colorOf(e.account) },
+    onclick: () => openEvent(e.key),
+    'data-key': e.key,
+  },
+  h('span', { class: 'when' }, timeLabel(e, day)),
+  h('span', { class: 'what' },
+    h('span', { class: 'title' }, e.title, ...badges),
+    h('span', { class: 'sub' }, [e.location, e.calendar && e.calendar !== acc?.email ? e.calendar : '', acc?.email].filter(Boolean).join(' · '))));
+}
+
+function renderAgenda() {
+  if (state.view !== 'calendar') return;
+  const now = Date.now();
+  const today = startOfDay(now);
+  const events = allEvents().filter(eventMatches);
+  const days = buildAgenda(events, state.cal.from, state.cal.days);
+  const accounts = state.config.accounts;
+
+  const head = h('div', { class: 'agenda-head' },
+    h('div', { class: 'agenda-nav' },
+      h('button', { class: 'btn', onclick: () => shiftRange(0) }, 'Today'),
+      h('button', { class: 'icon-btn small', title: 'Earlier', 'aria-label': 'Earlier', onclick: () => shiftRange(-1), html: '<svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>' }),
+      h('button', { class: 'icon-btn small', title: 'Later', 'aria-label': 'Later', onclick: () => shiftRange(1), html: '<svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>' }),
+      h('h1', {}, rangeTitle()),
+      h('div', { class: 'seg' }, [[1, 'Day'], [7, 'Week'], [30, 'Month']].map(([n, label]) =>
+        h('button', { class: state.cal.days === n ? 'on' : '', onclick: () => setDays(n) }, label)))),
+    h('div', { class: 'agenda-accounts' }, accounts.map((a) => {
+      const c = calOf(a.id);
+      const off = state.cal.hidden.has(a.id);
+      return h('button', {
+        class: `chip toggle-chip${off ? ' off' : ''}`,
+        title: off ? 'Show this calendar' : 'Hide this calendar',
+        onclick: () => { state.cal.hidden[off ? 'delete' : 'add'](a.id); renderAgenda(); },
+      }, h('span', { class: 'dot', style: { background: a.color } }), a.email,
+      c.status === 'loading' ? ' · loading…' : '');
+    })));
+
+  const problems = accounts.map((a) => {
+    const c = calOf(a.id);
+    if (c.status === 'noscope') {
+      return h('div', { class: 'cal-note' }, `${a.email}: calendar access wasn't granted. `,
+        h('button', { onclick: () => reconnectAccount(a) }, 'Sign in again and allow calendar'));
+    }
+    if (c.status === 'reconnect') return h('div', { class: 'cal-note' }, `${a.email} is signed out. `, h('button', { onclick: () => reconnectAccount(a) }, 'Reconnect'));
+    if (c.status === 'error') return h('div', { class: 'cal-note error' }, `${a.email}: ${c.error}`);
+    return null;
+  });
+
+  const body = [];
+  for (const d of days) {
+    if (!d.items.length && state.cal.days > 7 && d.date !== today) continue;
+    const isToday = d.date === today;
+    const box = h('section', { class: `day${isToday ? ' today' : ''}${d.date < today ? ' past' : ''}` },
+      h('h2', {}, h('span', {}, dayLabel(d.date, now)),
+        dayLabel(d.date, now) !== new Date(d.date).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })
+          ? h('small', {}, new Date(d.date).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })) : null));
+    if (!d.items.length) box.append(h('div', { class: 'day-empty' }, 'Nothing scheduled'));
+    let nowShown = !isToday;
+    for (const e of d.items) {
+      if (!nowShown && !e.allDay && e.start > now) { box.append(h('div', { class: 'now-line' }, h('span', {}, 'Now'))); nowShown = true; }
+      box.append(eventRow(e, d.date, now));
+    }
+    if (!nowShown && d.items.some((e) => !e.allDay)) box.append(h('div', { class: 'now-line' }, h('span', {}, 'Now')));
+    body.push(box);
+  }
+  const anyLoading = accounts.some((a) => ['idle', 'loading'].includes(calOf(a.id).status));
+  if (!events.length && !anyLoading) {
+    body.unshift(h('div', { class: 'empty' }, h('b', {}, state.search ? 'No events match' : 'Nothing on the calendar'), state.search ? '' : 'for these dates.'));
+  }
+  $('agenda').replaceChildren(head, ...problems.filter(Boolean), ...body);
+}
+
+function openEvent(key) {
+  state.cal.openKey = key;
+  document.body.classList.add('reading');
+  for (const el of $('agenda').querySelectorAll('.event.open')) el.classList.remove('open');
+  for (const el of $('agenda').querySelectorAll(`.event[data-key="${CSS.escape(key)}"]`)) el.classList.add('open');
+  renderEvent();
+}
+
+function closeEvent() {
+  state.cal.openKey = null;
+  document.body.classList.remove('reading');
+  for (const el of $('agenda').querySelectorAll('.event.open')) el.classList.remove('open');
+  renderEvent();
+}
+
+function whenText(e) {
+  const dfmt = { weekday: 'long', month: 'long', day: 'numeric' };
+  const tfmt = { hour: 'numeric', minute: '2-digit' };
+  const d = (ms) => new Date(ms).toLocaleDateString([], dfmt);
+  const t = (ms) => new Date(ms).toLocaleTimeString([], tfmt);
+  if (e.allDay) {
+    const lastDay = addDays(e.end, -1);
+    return lastDay > e.start ? `${d(e.start)} – ${d(lastDay)} (all day)` : `${d(e.start)} (all day)`;
+  }
+  if (startOfDay(e.start) === startOfDay(e.end - 1)) return `${d(e.start)}, ${t(e.start)} – ${t(e.end)}`;
+  return `${d(e.start)}, ${t(e.start)} – ${d(e.end)}, ${t(e.end)}`;
+}
+
+function renderEvent() {
+  if (state.view !== 'calendar') return;
+  const e = state.cal.openKey && findEvent(state.cal.openKey);
+  if (!e) {
+    $('event').replaceChildren(h('div', { class: 'reader-empty' },
+      h('img', { src: 'icons/icon-192.png', alt: '' }),
+      h('p', {}, 'Pick an event to see the details.')));
+    return;
+  }
+  const acc = accountById(e.account);
+  const clashes = (allEvents().find((x) => x.key === e.key)?.clashes || []).map(findEvent).filter(Boolean);
+  const meta = h('div', { class: 'reader-meta' },
+    'When', h('div', {}, h('b', {}, whenText(e))),
+    e.location ? ['Where', h('div', {}, e.location)] : null,
+    e.organizer ? ['Organizer', h('div', {}, e.organizer)] : null,
+    'Calendar', h('div', {}, h('span', { class: 'chip' }, h('span', { class: 'dot', style: { background: colorOf(e.account) } }),
+      `${PROVIDER_NAME[acc.provider]} · ${e.calendar && e.calendar !== acc.email ? `${e.calendar} · ` : ''}${acc.email}`)),
+    e.tentative ? ['Status', h('div', {}, 'You haven\'t accepted this yet')] : null);
+  const actions = h('div', { class: 'reader-actions' },
+    h('button', { class: 'btn back', onclick: closeEvent, html: `${ICON.back}Back` }),
+    e.joinUrl ? h('a', { class: 'btn primary', href: e.joinUrl, target: '_blank', rel: 'noopener noreferrer' }, 'Join call') : null,
+    e.link ? h('a', { class: `btn${e.joinUrl ? '' : ' primary'}`, href: e.link, target: '_blank', rel: 'noopener noreferrer', html: `${ICON.external}Open in ${acc.provider === 'gmail' ? 'Google Calendar' : 'Outlook'}` }) : null);
+  const extra = h('div', { class: 'event-body' },
+    clashes.length ? h('div', { class: 'clash-box' },
+      h('b', {}, 'Overlaps with'),
+      clashes.map((c) => h('button', { class: 'clash-link', onclick: () => openEvent(c.key) },
+        h('span', { class: 'dot', style: { background: colorOf(c.account) } }),
+        `${c.title} · ${new Date(c.start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · ${accountById(c.account)?.email || ''}`))) : null,
+    e.description ? h('div', { class: 'event-desc' }, e.description) : h('p', { class: 'reader-note' }, 'No description.'));
+  $('event').replaceChildren(h('div', { class: 'reader-head' }, h('h2', {}, e.title), meta, actions), extra);
+}
+
+/** A short "Up next" list for the Mail sidebar. */
+function upNext() {
+  const now = Date.now();
+  const soon = allEvents()
+    .filter((e) => !state.cal.hidden.has(e.account) && e.end > now && e.start < addDays(startOfDay(now), 2))
+    .sort((a, b) => (a.allDay - b.allDay) || a.start - b.start)
+    .slice(0, 4);
+  if (!soon.length) return null;
+  return h('div', { class: 'upnext' },
+    h('div', { class: 'upnext-head' }, h('span', {}, 'Up next'), h('button', { onclick: () => switchView('calendar') }, 'Calendar')),
+    soon.map((e) => h('button', { class: 'upnext-row', onclick: () => { switchView('calendar'); openEvent(e.key); } },
+      h('span', { class: 'dot', style: { background: colorOf(e.account) } }),
+      h('span', { class: 'label' }, e.title),
+      h('span', { class: 'count' }, e.allDay ? 'All day' : `${startOfDay(e.start) === startOfDay(now) ? '' : 'Tmrw '}${new Date(e.start).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`))));
+}
+
 // ---------- settings / setup ----------
 
 function openSettings() {
+  if (state.view !== 'settings') state.lastView = state.view;
   state.view = 'settings';
   document.body.classList.remove('nav-open', 'reading');
   render();
 }
 
 function closeSettings() {
-  state.view = 'inbox';
+  state.view = state.lastView || 'inbox';
   render();
   if (!state.lastRefresh) refreshAll();
 }
@@ -489,7 +765,7 @@ function renderSettings() {
   const accounts = state.config.accounts;
   const inner = h('div', { class: 'setup-inner' },
     h('h1', {}, accounts.length ? 'Accounts and setup' : 'Welcome to Prism Pane'),
-    h('p', { class: 'lede' }, 'One place for all your inboxes, split by the address each email was sent to. Connect your own Gmail and Outlook apps once, then add as many accounts as you like.'),
+    h('p', { class: 'lede' }, 'One place for all your inboxes and calendars, with mail split by the address it was sent to. Connect your own Gmail and Outlook apps once, then add as many accounts as you like.'),
     accounts.length ? h('div', { class: 'card' },
       h('h2', {}, 'Your accounts'),
       h('div', { class: 'accounts' }, accounts.map((a) => {
@@ -515,11 +791,11 @@ function renderSettings() {
       note: 'Works with personal Gmail and Google Workspace. Google only lets browser apps stay signed in for an hour, so Gmail asks for a one-click reconnect after that.',
       steps: [
         step('Open ', h('a', { href: 'https://console.cloud.google.com/projectcreate', target: '_blank', rel: 'noopener' }, 'Google Cloud Console'), ' and create a project (any name, for example "Prism Pane").'),
-        step('Turn on the ', h('a', { href: 'https://console.cloud.google.com/apis/library/gmail.googleapis.com', target: '_blank', rel: 'noopener' }, 'Gmail API'), ' for that project.'),
+        step('Turn on the ', h('a', { href: 'https://console.cloud.google.com/apis/library/gmail.googleapis.com', target: '_blank', rel: 'noopener' }, 'Gmail API'), ' and the ', h('a', { href: 'https://console.cloud.google.com/apis/library/calendar-json.googleapis.com', target: '_blank', rel: 'noopener' }, 'Google Calendar API'), ' for that project.'),
         step('Open ', h('a', { href: 'https://console.cloud.google.com/auth/overview', target: '_blank', rel: 'noopener' }, 'Google Auth Platform'), ' and click Get started. Give it a name and your email. For Audience pick ', h('b', {}, 'External'), ' (or Internal if every account you\'ll add is in your own Workspace).'),
         step('Under ', h('b', {}, 'Audience'), ', add each Gmail address you\'ll use as a ', h('b', {}, 'test user'), '. Leaving the app in Testing is fine: it\'s only for you.'),
         step('Under ', h('b', {}, 'Clients'), ', create a client of type ', h('b', {}, 'Web application'), '. Add ', h('code', {}, origin), ' to Authorized JavaScript origins and ', h('code', {}, uri), ' to Authorized redirect URIs.'),
-        step('Copy the Client ID into the box above and click Add Gmail account. Google will say it hasn\'t verified the app; that\'s expected for your own app. Click Continue and allow read access.'),
+        step('Copy the Client ID into the box above and click Add Gmail account. Google will say it hasn\'t verified the app; that\'s expected for your own app. Click Continue and tick both boxes (read email, see calendars).'),
       ],
     }),
     clientCard({
@@ -529,16 +805,16 @@ function renderSettings() {
         step('Open ', h('a', { href: 'https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade', target: '_blank', rel: 'noopener' }, 'App registrations'), ' in the Microsoft Entra admin center and click New registration. Any Microsoft account with a directory works, such as a Microsoft 365 business account or a free Azure account.'),
         step('Name it "Prism Pane". For Supported account types pick ', h('b', {}, 'Accounts in any organizational directory and personal Microsoft accounts'), '.'),
         step('Under Redirect URI choose ', h('b', {}, 'Single-page application (SPA)'), ' and paste ', h('code', {}, uri), '. Click Register.'),
-        step('Copy the ', h('b', {}, 'Application (client) ID'), ' from the overview page into the box above and click Add Outlook account. Approve the "read your mail" request when you sign in.'),
+        step('Copy the ', h('b', {}, 'Application (client) ID'), ' from the overview page into the box above and click Add Outlook account. Approve the "read your mail" and "read your calendars" request when you sign in.'),
       ],
     }),
     h('div', { class: 'card privacy' },
       h('h2', {}, 'What Prism Pane keeps'),
       h('ul', {},
-        h('li', {}, 'Mail is read straight from Google and Microsoft into this page and held in memory only. There is no Prism server.'),
+        h('li', {}, 'Mail and calendar events are read straight from Google and Microsoft into this page and held in memory only. There is no Prism server.'),
         h('li', {}, 'Sign-ins are kept in this tab\'s session storage and disappear when you close the window.'),
         h('li', {}, 'This browser remembers your client IDs and the list of accounts to show. Nothing else.'),
-        h('li', {}, 'Access is read-only: Prism Pane can\'t send, delete or change mail.')),
+        h('li', {}, 'Access is read-only: Prism Pane can\'t send, delete or change mail or events.')),
       h('div', { class: 'card-row' },
         h('button', { class: 'btn', onclick: forgetEverything }, 'Forget everything on this browser'))));
   $('setup').replaceChildren(inner);
@@ -571,10 +847,18 @@ function wire() {
   let t;
   $('search').addEventListener('input', (e) => {
     clearTimeout(t);
-    t = setTimeout(() => { state.search = e.target.value; state.shown = PAGE; renderList(); }, 120);
+    t = setTimeout(() => {
+      state.search = e.target.value; state.shown = PAGE;
+      if (state.view === 'calendar') renderAgenda(); else renderList();
+    }, 120);
   });
   $('unread-only').addEventListener('change', (e) => { state.unreadOnly = e.target.checked; state.shown = PAGE; renderList(); });
-  $('refresh').addEventListener('click', () => { if (state.view !== 'inbox') closeSettings(); else refreshAll(); });
+  $('refresh').addEventListener('click', () => {
+    if (state.view === 'settings') closeSettings();
+    else if (state.view === 'calendar' && !state.refreshing) loadCalendars();
+    else refreshAll();
+  });
+  for (const b of document.querySelectorAll('[data-tab]')) b.addEventListener('click', () => switchView(b.dataset.tab));
   $('settings').addEventListener('click', () => (state.view === 'settings' && state.config.accounts.length ? closeSettings() : openSettings()));
   $('menu').addEventListener('click', () => document.body.classList.toggle('nav-open'));
   document.addEventListener('keydown', (e) => {
@@ -582,7 +866,7 @@ function wire() {
       if (e.key === 'Escape') e.target.blur();
       return;
     }
-    if (e.key === 'Escape') { closeReader(); document.body.classList.remove('nav-open'); }
+    if (e.key === 'Escape') { closeReader(); closeEvent(); document.body.classList.remove('nav-open'); }
     if (e.key === '/') { e.preventDefault(); $('search').focus(); }
     if (e.key === 'j' || e.key === 'k') {
       const keys = [...$('list').querySelectorAll('.msg')].map((el) => el.dataset.key);
@@ -592,10 +876,10 @@ function wire() {
     }
   });
   setInterval(() => {
-    if (!document.hidden && state.view === 'inbox' && Date.now() - state.lastRefresh >= REFRESH_MS - 1000) refreshAll();
+    if (!document.hidden && state.view !== 'settings' && Date.now() - state.lastRefresh >= REFRESH_MS - 1000) refreshAll();
   }, 15_000);
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && state.view === 'inbox' && state.lastRefresh && Date.now() - state.lastRefresh > 60_000) refreshAll();
+    if (!document.hidden && state.view !== 'settings' && state.lastRefresh && Date.now() - state.lastRefresh > 60_000) refreshAll();
   });
 }
 
@@ -609,14 +893,16 @@ async function main() {
       const d = state.data.get(acc.id);
       assignAliases({ provider: acc.provider, email: acc.email, known: d.known }, [...d.messages.values()]);
     }
+    for (const [id, d] of demo.demoEvents()) state.cal.data.set(id, d);
+    state.cal.loadedAt = Date.now();
     state.lastRefresh = Date.now();
-    state.view = 'inbox';
+    state.view = new URLSearchParams(location.search).get('view') === 'calendar' ? 'calendar' : 'inbox';
     render();
     return;
   }
   await finishSignIn();
   render();
-  if (state.view === 'inbox') refreshAll();
+  if (state.view !== 'settings') refreshAll();
 }
 
 main();

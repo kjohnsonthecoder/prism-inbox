@@ -199,3 +199,75 @@ ol.steps code { background: var(--bg); padding: 1px 5px; border-radius: 4px; }
   body:not(.nav-open) .nav { display: none; }
   .reader { inset: 52px 0 0 0; width: 100%; }
 }
+
+/* ---------- tabs ---------- */
+.tabs { display: flex; gap: 2px; padding: 3px; border-radius: 18px; background: var(--top-input); flex: none; }
+.tabs button { border: 0; background: transparent; color: #b8c3d6; border-radius: 15px; padding: 5px 14px; cursor: pointer; font-size: 13px; font-weight: 600; }
+.tabs button.on { background: #e9eef7; color: #0e1626; }
+body[data-view="calendar"] .toggle, body[data-view="settings"] .toggle, body[data-view="settings"] .search, body[data-view="settings"] #menu { visibility: hidden; }
+body[data-view="calendar"] #menu { display: none; }
+
+/* ---------- calendar ---------- */
+.cal { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(380px, 1fr) minmax(360px, 1fr); }
+.agenda { min-height: 0; overflow: auto; background: var(--panel); border-right: 1px solid var(--border); padding-bottom: 32px; }
+.agenda-head { position: sticky; top: 0; z-index: 2; background: var(--panel); border-bottom: 1px solid var(--border); padding: 10px 16px; display: flex; flex-direction: column; gap: 8px; }
+.agenda-nav { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.agenda-nav h1 { margin: 0 0 0 6px; font-size: 17px; font-weight: 600; flex: 1; min-width: 120px; }
+.icon-btn.small { width: 32px; height: 32px; color: var(--fg); }
+.icon-btn.small:hover { background: var(--hover); }
+.icon-btn.small svg { width: 18px; height: 18px; }
+.seg { display: flex; border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+.seg button { border: 0; background: var(--panel); padding: 5px 12px; cursor: pointer; font-size: 13px; }
+.seg button + button { border-left: 1px solid var(--border); }
+.seg button.on { background: var(--active); font-weight: 600; }
+.agenda-accounts { display: flex; gap: 6px; flex-wrap: wrap; }
+.toggle-chip { border: 1px solid var(--border); cursor: pointer; font-size: 12px; padding: 3px 10px; background: var(--panel); color: var(--fg); }
+.toggle-chip.off { opacity: .45; text-decoration: line-through; }
+.cal-note { margin: 10px 16px 0; padding: 8px 12px; border-radius: 8px; font-size: 13px; background: var(--warn-bg); color: var(--warn-fg); }
+.cal-note.error { background: var(--err-bg); color: var(--err-fg); }
+.cal-note button { border: 0; background: none; color: inherit; text-decoration: underline; cursor: pointer; padding: 0; font-weight: 600; }
+.day { padding: 4px 0 6px; }
+.day h2 { margin: 0; padding: 12px 16px 6px; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); display: flex; gap: 8px; align-items: baseline; }
+.day h2 small { font-weight: 500; text-transform: none; letter-spacing: 0; }
+.day.today h2 { color: var(--accent); }
+.day.past { opacity: .7; }
+.day-empty { padding: 2px 16px 6px 20px; color: var(--faint); font-size: 13px; }
+.event {
+  position: relative; display: grid; grid-template-columns: 154px 1fr; gap: 10px; width: 100%; text-align: left;
+  padding: 8px 16px 8px 20px; border: 0; background: transparent; color: var(--fg); cursor: pointer; align-items: start;
+}
+.event::before { content: ""; position: absolute; left: 8px; top: 9px; bottom: 9px; width: 4px; border-radius: 2px; background: var(--acct); }
+.event:hover { background: var(--hover); }
+.event.open { background: var(--active); }
+.event.past { opacity: .55; }
+.event .when { font-size: 13px; color: var(--muted); padding-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.event .what { min-width: 0; display: flex; flex-direction: column; }
+.event .title { font-weight: 600; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; overflow-wrap: anywhere; }
+.event .sub { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.event.allday .when { font-weight: 600; color: var(--fg); }
+.badge.clash { background: var(--err-bg); color: var(--err-fg); font-weight: 600; }
+.now-line { position: relative; height: 14px; margin: 2px 16px 2px 20px; }
+.now-line::before { content: ""; position: absolute; left: 0; right: 0; top: 7px; border-top: 2px solid #e5484d; }
+.now-line span { position: absolute; left: 0; top: 0; background: #e5484d; color: #fff; font-size: 10px; font-weight: 700; padding: 0 6px; border-radius: 7px; line-height: 14px; }
+.event-body { padding: 16px 20px 32px; overflow: auto; flex: 1; display: flex; flex-direction: column; gap: 14px; }
+.event-desc { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
+.clash-box { padding: 10px 12px; border-radius: 8px; background: var(--err-bg); color: var(--err-fg); display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.clash-link { display: flex; align-items: center; gap: 6px; border: 0; background: none; color: inherit; cursor: pointer; padding: 2px 0; text-align: left; text-decoration: underline; }
+
+/* up next in the mail sidebar */
+.upnext { margin: 16px 10px 0 8px; padding: 8px 4px 6px; border-top: 1px solid var(--border); }
+.upnext-head { display: flex; justify-content: space-between; align-items: center; padding: 0 8px 4px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); }
+.upnext-head button { border: 0; background: none; color: var(--accent); cursor: pointer; font-size: 12px; text-transform: none; letter-spacing: 0; }
+.upnext-row { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 8px; border: 0; background: none; border-radius: 8px; cursor: pointer; text-align: left; font-size: 13px; }
+.upnext-row:hover { background: var(--hover); }
+.upnext-row .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.upnext-row .count { font-size: 12px; color: var(--muted); white-space: nowrap; }
+
+@media (max-width: 1100px) {
+  .cal { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+  .tabs button { padding: 5px 10px; }
+  .event { grid-template-columns: 1fr; gap: 0; }
+  .agenda-nav h1 { order: 5; flex-basis: 100%; margin: 4px 0 0; }
+}

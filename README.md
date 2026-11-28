@@ -109,7 +109,7 @@ It works with several Gmail accounts open in different tabs. Each tab scans
 its own account. If Gmail doesn't show the address in the tab title (common
 with Workspace branding), sign in with that tab's account when Google asks.
 
-## Prism Pane: every inbox in one place
+## Prism Pane: every inbox and calendar in one place
 
 ![Prism Pane showing a Gmail and an Outlook account side by side, split by address](docs/pane.png)
 
@@ -127,17 +127,24 @@ extension splits Gmail.
   Pane uses the addresses you've sent from, plus any Outlook, Hotmail or Live
   address that shows up in To on mail that doesn't name one of your known
   addresses.
+- **Calendars too.** The Calendar tab merges Google Calendar and Outlook
+  calendars into one agenda (Day, Week or Month) and flags any meeting that
+  overlaps another one, even when they're in different accounts. You also get
+  join-call buttons and an *Up next* list in the Mail sidebar. Declined and
+  cancelled events are hidden.
 - **A reading pane that can't hurt you.** Email opens in a sandboxed frame with
   no scripts, forms or navigation allowed. Remote images (tracking pixels)
   stay blocked until you click *Show images*. To reply, archive or delete,
   click *Open in Gmail/Outlook*.
 - **Read-only and serverless.** The page talks straight to the Gmail API and
   Microsoft Graph using **your own** OAuth apps (`gmail.readonly`,
-  `Mail.Read`). Mail stays in memory, and sign-ins go in session storage and
+  `calendar.readonly`, `Mail.Read`, `Calendars.Read`). Mail stays in memory, and sign-ins go in session storage and
   are gone when you close the window. The browser only remembers your client
   IDs and which accounts you added.
 - **Installable.** In Edge or Chrome, use *Install Prism Pane* in the address
   bar or the app menu to get it in its own window.
+
+![Prism Pane's Calendar tab: one agenda across Google and Outlook, with a clash flagged](docs/pane-calendar.png)
 
 **Use it:** open <https://kjohnsonthecoder.github.io/prism-inbox/pane/>.
 The setup screen walks you through creating a Google client ID and a
@@ -166,7 +173,7 @@ npm run screenshots  # rebuilds store images from store/mock (needs Playwright)
 - `src/aliases.js`: pure alias detection and query building (tested)
 - `src/background.js`: sign-in, Gmail API calls, scan
 - `src/content.js`, `src/content.css`: the panel inside Gmail
-- `pane/`: Prism Pane web app. `model.js` holds the pure logic (tested), `auth.js` handles sign-in, `providers/` talks to Gmail and Graph, and `app.js` is the UI. Open `/pane/?demo` for sample data.
+- `pane/`: Prism Pane web app. `model.js` and `calendar.js` hold the pure logic (tested), `auth.js` handles sign-in, `providers/` talks to Gmail and Graph, and `app.js` is the UI. Open `/pane/?demo` for sample data.
 
 ## License
 
