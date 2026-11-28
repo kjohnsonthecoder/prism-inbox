@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prism Pane</title>
+  <meta name="description" content="Every inbox in one place, split by the address each email was sent to.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http:; font-src 'self' data:; connect-src https://gmail.googleapis.com https://graph.microsoft.com https://login.microsoftonline.com; frame-src 'self'; form-action 'none'; base-uri 'self'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#0e1626">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="app.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <button id="menu" class="icon-btn narrow-only" title="Show inboxes" aria-label="Show inboxes">
+      <svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+    </button>
+    <a class="brand" href="./" title="Prism Pane">
+      <img src="icons/icon-192.png" alt="" width="28" height="28">
+      <span>Prism <b>Pane</b></span>
+    </a>
+    <div class="search">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="search" type="search" placeholder="Search every inbox" autocomplete="off" aria-label="Search every inbox">
+    </div>
+    <label class="toggle" title="Show only unread mail">
+      <input id="unread-only" type="checkbox"><span>Unread</span>
+    </label>
+    <span id="stamp" class="stamp wide-only"></span>
+    <button id="refresh" class="icon-btn" title="Refresh now" aria-label="Refresh now">
+      <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+    </button>
+    <button id="settings" class="icon-btn" title="Accounts and setup" aria-label="Accounts and setup">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
+  </header>
+  <div id="banner" class="banner" role="status"></div>
+  <main id="inbox" class="inbox" hidden>
+    <nav id="nav" class="nav" aria-label="Inboxes"></nav>
+    <section id="list" class="list" aria-label="Messages"></section>
+    <article id="reader" class="reader" aria-label="Message"></article>
+  </main>
+  <section id="setup" class="setup" hidden></section>
+  <noscript><p class="pad">Prism Pane needs JavaScript.</p></noscript>
+</body>
+</html>
