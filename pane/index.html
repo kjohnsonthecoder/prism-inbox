@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Prism Pane</title>
-  <meta name="description" content="Every inbox in one place, split by the address each email was sent to.">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http:; font-src 'self' data:; connect-src https://gmail.googleapis.com https://graph.microsoft.com https://login.microsoftonline.com; frame-src 'self'; form-action 'none'; base-uri 'self'; object-src 'none'">
+  <meta name="description" content="Every inbox and calendar in one place, split by the address each email was sent to.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http:; font-src 'self' data:; connect-src https://gmail.googleapis.com https://www.googleapis.com https://graph.microsoft.com https://login.microsoftonline.com; frame-src 'self'; form-action 'none'; base-uri 'self'; object-src 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#0e1626">
   <link rel="manifest" href="manifest.webmanifest">
@@ -23,9 +23,13 @@
       <img src="icons/icon-192.png" alt="" width="28" height="28">
       <span>Prism <b>Pane</b></span>
     </a>
+    <div class="tabs" role="tablist">
+      <button data-tab="inbox" role="tab">Mail</button>
+      <button data-tab="calendar" role="tab">Calendar</button>
+    </div>
     <div class="search">
       <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <input id="search" type="search" placeholder="Search every inbox" autocomplete="off" aria-label="Search every inbox">
+      <input id="search" type="search" placeholder="Search" autocomplete="off" aria-label="Search">
     </div>
     <label class="toggle" title="Show only unread mail">
       <input id="unread-only" type="checkbox"><span>Unread</span>
@@ -43,6 +47,10 @@
     <nav id="nav" class="nav" aria-label="Inboxes"></nav>
     <section id="list" class="list" aria-label="Messages"></section>
     <article id="reader" class="reader" aria-label="Message"></article>
+  </main>
+  <main id="calendar" class="cal" hidden>
+    <section id="agenda" class="agenda" aria-label="Agenda"></section>
+    <article id="event" class="reader" aria-label="Event"></article>
   </main>
   <section id="setup" class="setup" hidden></section>
   <noscript><p class="pad">Prism Pane needs JavaScript.</p></noscript>

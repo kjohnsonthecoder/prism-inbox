@@ -51,3 +51,43 @@ export function demoBody(m) {
       + '<p style="color:#888;font-size:12px">This is sample mail from Prism Pane\'s demo mode.</p>',
   };
 }
+
+// ---------- calendar ----------
+
+function at(dayOffset, hour, minute = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + dayOffset);
+  d.setHours(hour, minute, 0, 0);
+  return d.getTime();
+}
+
+function day(dayOffset) { return at(dayOffset, 0); }
+
+const EVENTS = [
+  // [account, title, start, end, extra]
+  [GMAIL, 'Quarterly planning with Acme team', at(0, 9), at(0, 10), { location: 'Google Meet', joinUrl: 'https://meet.google.com/abc-defg-hij', calendar: 'Acme', description: 'Agenda:\n1. Spring order\n2. Pricing\n3. Hiring' }],
+  [OUTLOOK, 'Dentist', at(0, 9, 30), at(0, 10, 15), { location: '12 Main St', description: 'Bring insurance card.' }],
+  [GMAIL, 'Lunch with Sam', at(0, 12, 30), at(0, 13, 30), { location: 'Corner Cafe' }],
+  [OUTLOOK, 'Volunteer call: Fabrikam Events', at(0, 16), at(0, 16, 30), { joinUrl: 'https://teams.live.com/meet/0000000000', organizer: 'Fabrikam Events', tentative: true }],
+  [GMAIL, 'Invoice #4821 due', day(1), day(2), { allDay: true, calendar: 'Acme' }],
+  [OUTLOOK, 'Gym', at(1, 7), at(1, 8), { status: 'free' }],
+  [GMAIL, 'Client demo: Northwind', at(1, 14), at(1, 15), { joinUrl: 'https://meet.google.com/xyz-abcd-efg', organizer: 'Priya Shah', calendar: 'Acme' }],
+  [OUTLOOK, 'Weekend trip', day(2), day(4), { allDay: true, location: 'Lake cabin' }],
+  [GMAIL, 'Book club', at(3, 19), at(3, 20, 30), { location: "Taylor's place" }],
+  [OUTLOOK, 'Car service', at(5, 8, 30), at(5, 9, 30), { location: 'Contoso Auto' }],
+  [GMAIL, 'Acme weekly sync', at(5, 9), at(5, 9, 30), { joinUrl: 'https://meet.google.com/aaa-bbbb-ccc', calendar: 'Acme' }],
+];
+
+export function demoEvents() {
+  const data = new Map();
+  for (const acc of [GMAIL, OUTLOOK]) data.set(acc.id, { events: [], status: 'ok', error: null });
+  EVENTS.forEach(([acc, title, start, end, extra = {}], i) => {
+    data.get(acc.id).events.push({
+      key: `${acc.id}|cal|ev${i}`, uid: `ev${i}`, account: acc.id, provider: acc.provider,
+      calendar: acc.email, title, start, end, allDay: false, location: '', organizer: '', description: '',
+      joinUrl: '', link: acc.provider === 'gmail' ? 'https://calendar.google.com/' : 'https://outlook.live.com/calendar/',
+      status: 'confirmed', declined: false, tentative: false, ...extra,
+    });
+  });
+  return data;
+}

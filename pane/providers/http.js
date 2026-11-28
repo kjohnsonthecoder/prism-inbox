@@ -2,6 +2,8 @@
 // error when the sign-in has expired, and polite retries when rate-limited.
 
 export class AuthError extends Error {}
+/** The sign-in works but didn't include this permission (e.g. calendar). */
+export class ScopeError extends Error {}
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -11,6 +13,12 @@ export async function getJson(url, token, { headers = {}, label = 'API' } = {}) 
     if (res.ok) return res.json();
     if (res.status === 401) throw new AuthError(`${label} sign-in expired`);
     const text = await res.text();
+    if (res.status === 403 && /insufficient(Permissions| scope)|ACCESS_TOKEN_SCOPE_INSUFFICIENT|ErrorAccessDenied|Access is denied/i.test(text)) {
+      throw new ScopeError(`${label} permission missing`);
+    }
+    if (res.status === 403 && /accessNotConfigured|SERVICE_DISABLED|has not been used in project/i.test(text)) {
+      throw new Error(`${label} isn't turned on for your Google Cloud project yet. Enable it in the API Library, wait a minute, then refresh.`);
+    }
     const limited = res.status === 429 || (res.status === 403 && /rate|quota/i.test(text)) || res.status === 503;
     if (limited && attempt < 3) {
       const after = Number(res.headers.get('Retry-After'));
