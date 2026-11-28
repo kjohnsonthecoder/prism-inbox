@@ -109,10 +109,56 @@ It works with several Gmail accounts open in different tabs. Each tab scans
 its own account. If Gmail doesn't show the address in the tab title (common
 with Workspace branding), sign in with that tab's account when Google asks.
 
+## Prism Pane: every inbox in one place
+
+![Prism Pane showing a Gmail and an Outlook account side by side, split by address](docs/pane.png)
+
+Prism Pane is the web-app sibling of the extension. It gives you a single
+window for several mailboxes at once, including **Gmail** (personal or
+Workspace) and **Outlook** (Outlook.com, Hotmail, Live or Microsoft 365). Each
+account is split by the address its mail was sent to, the same way the
+extension splits Gmail.
+
+- **One merged list.** All accounts show up newest first, with a colour for
+  each account and a chip that names the address each email was sent to.
+  Search and the unread filter work across everything.
+- **Aliases found on their own.** For Gmail that means plus addresses, send-as
+  addresses and `Delivered-To`. Outlook.com has no API for aliases, so Prism
+  Pane uses the addresses you've sent from, plus any Outlook, Hotmail or Live
+  address that shows up in To on mail that doesn't name one of your known
+  addresses.
+- **A reading pane that can't hurt you.** Email opens in a sandboxed frame with
+  no scripts, forms or navigation allowed. Remote images (tracking pixels)
+  stay blocked until you click *Show images*. To reply, archive or delete,
+  click *Open in Gmail/Outlook*.
+- **Read-only and serverless.** The page talks straight to the Gmail API and
+  Microsoft Graph using **your own** OAuth apps (`gmail.readonly`,
+  `Mail.Read`). Mail stays in memory, and sign-ins go in session storage and
+  are gone when you close the window. The browser only remembers your client
+  IDs and which accounts you added.
+- **Installable.** In Edge or Chrome, use *Install Prism Pane* in the address
+  bar or the app menu to get it in its own window.
+
+**Use it:** open <https://kjohnsonthecoder.github.io/prism-inbox/pane/>.
+The setup screen walks you through creating a Google client ID and a
+Microsoft app registration (both free, about five minutes each) and shows
+the exact redirect address to paste. To look around first, try the demo with
+sample data: <https://kjohnsonthecoder.github.io/prism-inbox/pane/?demo>.
+
+**Limits:** Google gives browser apps one-hour sign-ins with no refresh, so
+Gmail asks for a one-click reconnect each hour. Outlook stays signed in for
+about a day. Counts and search cover the newest 50 to 300 inbox messages per
+account, which you can set on the setup screen.
+
+**Host your own copy:** it's static files with no build step. Serve the repo
+root (for example `python3 -m http.server`), open `/pane/`, and register that
+address as the redirect URI. Forks can publish with the included GitHub
+Pages workflow (Settings > Pages > Source: GitHub Actions).
+
 ## Develop
 
 ```sh
-npm test          # unit tests for alias detection (Node 20+), no dependencies
+npm test          # unit tests for alias detection and Prism Pane (Node 20+), no dependencies
 npm run package   # builds dist/prism-inbox-<version>.zip for the stores
 npm run screenshots  # rebuilds store images from store/mock (needs Playwright)
 ```
@@ -120,6 +166,7 @@ npm run screenshots  # rebuilds store images from store/mock (needs Playwright)
 - `src/aliases.js`: pure alias detection and query building (tested)
 - `src/background.js`: sign-in, Gmail API calls, scan
 - `src/content.js`, `src/content.css`: the panel inside Gmail
+- `pane/`: Prism Pane web app. `model.js` holds the pure logic (tested), `auth.js` handles sign-in, `providers/` talks to Gmail and Graph, and `app.js` is the UI. Open `/pane/?demo` for sample data.
 
 ## License
 
